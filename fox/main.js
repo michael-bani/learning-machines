@@ -1,7 +1,7 @@
 // ---- the game ----
 const W=720,H=240,GROUND=200,FX=70,NI=6,NO=2;
-// fitness lost for every frame spent crouching, so that foxes only do it when it pays
-const CROUCH_COST=.2;
+// a slide lasts SLIDE frames; the small cost makes foxes slide only when it pays
+const SLIDE=24,CROUCH_COST=.2;
 // bottom and top are heights above the ground
 const KINDS={log:{w:34,bottom:0,top:22},rock:{w:26,bottom:0,top:46},wall:{w:46,bottom:28,top:1000}};
 // a seeded random generator, so that all foxes of a generation meet the same course
@@ -19,13 +19,17 @@ class Course{
   ahead(){return this.obstacles.find(o=>o.x+o.w>FX-18)}
 }
 class Fox{
-  constructor(){this.y=0;this.vy=0;this.duck=false;this.dead=false;this.score=0;this.crouched=0}
+  constructor(){this.y=0;this.vy=0;this.duck=false;this.dead=false;this.score=0;this.crouched=0;this.slide=0;this.held=false}
   get fitness(){return this.score-CROUCH_COST*this.crouched}
   sense(c){const o=c.ahead();
-    return[o?(o.x-FX)/(c.speed*60):2,o?Math.min(o.top,60)/60:0,o?o.bottom/60:0,o?o.w/40:0,c.speed/13,this.y/100]}
+    return[o?(o.x-FX)/(c.speed*30):3,o?Math.min(o.top,60)/60:0,o?o.bottom/28:0,o?o.w/40:0,c.speed/13,this.y/100]}
   step(c,jump,duck){if(this.dead)return;
     if(jump&&this.y===0)this.vy=11.5;
-    this.duck=duck;if(duck&&this.y===0)this.crouched++;if(duck&&this.y>0)this.vy-=1.2;
+    // a slide starts when the output switches on, so holding it down does nothing more
+    if(duck&&!this.held&&this.y===0)this.slide=SLIDE;
+    this.held=duck;this.duck=this.slide>0&&this.y===0;
+    if(this.slide>0){this.slide--;this.crouched++}
+    if(duck&&this.y>0)this.vy-=1.2;
     this.y+=this.vy;this.vy-=.65;if(this.y<=0){this.y=0;this.vy=0}
     const height=this.duck?22:40;
     for(const o of c.obstacles)if(o.x<FX+16&&o.x+o.w>FX-16&&this.y<o.top&&this.y+height>o.bottom)this.dead=true;
@@ -115,8 +119,8 @@ function draw(){const c=ctx;background(c);
   for(const o of course.obstacles)obstacle(c,o);
   const alive=foxes.filter(p=>!p.f.dead);
   // the others are faint, and only a few are drawn
-  c.globalAlpha=.22;for(const p of alive.slice(0,-1).slice(0,12))fox(c,p.f);c.globalAlpha=1;
-  if(alive.length)fox(c,alive[alive.length-1].f);
+  c.globalAlpha=.22;for(const p of alive.slice(1,13))fox(c,p.f);c.globalAlpha=1;
+  if(alive.length)fox(c,alive[0].f);
   $('stats').textContent=training
     ?`Generation ${pop.generation} · ${alive.length} of ${NEAT.size} running · ${pop.species.length||1} species · score ${course.t} · record ${record}`
     :`Score ${course.t}${record?` · record ${record}`:''}`}

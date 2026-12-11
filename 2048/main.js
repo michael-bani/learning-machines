@@ -27,7 +27,7 @@ function play(d){const m=move(shown.b,d);if(!m)return;const list=slides(shown.b,
   // very fast playback skips the animation
   const gap=mine?200:1000/(4*speed);anim=gap<60?null:{list,start:performance.now(),dur:Math.min(240,gap*.95),merged:new Set(list.filter(x=>x.merge).map(x=>x.to)),born:shown.b.findIndex((v,i)=>v&&!m.board[i])};shown.over=pick(options(shown.b))<0}
 function start(load){trained=load;W=new Float32Array(TUPLES.length<<16);
-  if(load){const q=new Int16Array(Uint8Array.from(atob(BRAIN),c=>c.charCodeAt(0)).buffer);for(let i=0;i<q.length;i++)W[i]=q[i]/1.834681}
+  if(load){const q=new Int16Array(Uint8Array.from(atob(BRAIN),c=>c.charCodeAt(0)).buffer);for(let i=0;i<q.length;i++)W[i]=q[i]/SCALE}
   games=0;recent=[];history=[];practice=fresh();shown=fresh();anim=null;listed=null;number=1;pause=0;training=!load;$run();chart()}
 const $=id=>document.getElementById(id),$run=()=>$('run').textContent=training?'Pause training':'Resume training';
 const COLORS=['#cdc1b4','#eee4da','#ede0c8','#f2b179','#f59563','#f67c5f','#f65e3b','#edcf72','#edcc61','#edc850','#edc53f','#edc22e','#3c3a32','#3c3a32','#3c3a32','#3c3a32'];

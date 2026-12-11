@@ -14,7 +14,7 @@ const CELLS=[];for(let i=0;i<GW*GH;i++)if(clear(i%GW*C+4,(i/GW|0)*C+4)>=9)CELLS.
 const open=new Uint8Array(GW*GH);CELLS.forEach(i=>open[i]=1);
 const centre=i=>[i%GW*C+4,(i/GW|0)*C+4];
 // route guide: shortest distance from every road cell to the goal
-function route(goal){const dist=new Float32Array(GW*GH).fill(1e9),heap=[[0,goal]];dist[goal]=0;
+function route(goal){const dist=new Float64Array(GW*GH).fill(1e9),heap=[[0,goal]];dist[goal]=0;
   const push=e=>{heap.push(e);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
   const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let k=2*i+1;if(k>=heap.length)break;if(k+1<heap.length&&heap[k+1][0]<heap[k][0])k++;if(heap[i][0]<=heap[k][0])break;[heap[i],heap[k]]=[heap[k],heap[i]];i=k}}return top};
   while(heap.length){const[d,c]=pop();if(d>dist[c])continue;const cx=c%GW,cy=c/GW|0;

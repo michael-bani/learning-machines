@@ -53,7 +53,7 @@ function chart(){const cv=$('chart'),W2=cv.clientWidth,r=devicePixelRatio||1;cv.
   for(const v of[0,50,100]){c.beginPath();c.moveTo(34,Y(v));c.lineTo(W2,Y(v));c.stroke();c.fillText(v+'%',0,Y(v)+4)}
   c.strokeStyle=css.getPropertyValue('--c');c.lineWidth=2;c.beginPath();history.forEach((v,i)=>c.lineTo(34+(W2-36)*i/Math.max(1,history.length-1),Y(v)));c.stroke();
   $('stats').textContent=watching?`${games.toLocaleString()} practice games`+(history.length?` · wins ${history[history.length-1]}%`:''):''}
-function start(trained){W=new Float32Array(size);if(trained){const q=new Int16Array(Uint8Array.from(atob(BRAIN),c=>c.charCodeAt(0)).buffer);for(let i=0;i<q.length;i++)W[i]=q[i]/92964.43}
+function start(trained){W=new Float32Array(size);if(trained){const q=new Int16Array(Uint8Array.from(atob(BRAIN),c=>c.charCodeAt(0)).buffer);for(let i=0;i<q.length;i++)W[i]=q[i]/SCALE}
   watching=training=!trained;games=0;history=[];nextExam=0;$('run').hidden=trained;$('progress').hidden=trained;$('run').textContent='Pause training';
   for(const id of['side','level'])$(id).hidden=!trained;newGame();chart()}
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);$('again').onclick=newGame;

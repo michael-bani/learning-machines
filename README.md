@@ -20,10 +20,34 @@ four/               brain.js    saved weights
 fox/
                     ppo.js      training algorithm (moon only)
 arm/                also the MuJoCo model, and training/ in Python
+train/              Python training for the other demos
 ```
 
 To run it locally, start a web server in this folder (`python3 -m http.server`) and open
 http://localhost:8000.
+
+## Training in Python
+
+`train/` has the games and training algorithms of the demos rewritten in Python: PyTorch for DQN and PPO,
+numba for the n-tuple networks, plain Python for NEAT. The robot arm has its own in `arm/training/`.
+
+```
+pip install -r train/requirements.txt
+python train/snake.py                          # train and evaluate
+python train/snake.py --eval snake/brain.js    # evaluate the saved weights
+python train/snake.py --out snake/brain.js     # train and replace them
+```
+
+Results of training from zero on two CPU cores:
+
+| Script | Method | Result | Test |
+|---|---|---|---|
+| `snake.py` | DQN | 65 food on average, 100 at most | 200 games |
+| `car.py` | double DQN | 99% arrive | 500 trips |
+| `moon.py` | PPO | 99% land | 1,000 flights |
+| `fox.py` | NEAT | reaches the 20,000 frame limit | 20 courses |
+| `game2048.py` | n-tuple, TD(0) | 94% reach 2048 | 1,000 games |
+| `four.py --games 800000` | n-tuple, self-play | wins 54 of 60 at depth 7 against a plain depth 8 search | 60 games |
 
 ## Deep Q-networks
 

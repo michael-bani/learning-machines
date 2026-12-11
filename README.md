@@ -1,6 +1,6 @@
 # Learning machines
 
-Four small neural networks that train in the browser, written in plain JavaScript.
+Small neural networks written in plain JavaScript. Four train in the browser; the robot arm is trained beforehand.
 Open `index.html` to choose one.
 
 ## Snake (`snake.html`)
@@ -49,3 +49,16 @@ A deep Q-network with 5,126 parameters: 8 inputs, two layers of 64 ReLU units, 6
 - **Outputs:** nothing, engine, turn left, turn right, engine with either turn.
 - **Rewards:** getting closer, slower and more upright; +10 for a soft landing on the pad, -6 for a crash.
 - **Training:** double DQN with replay memory and a target network.
+
+## Robot arm (`arm.html`)
+
+An arm with a five-finger hand, 22 joints, simulated with MuJoCo (loaded from jsDelivr).
+The policy has 82 inputs, two layers of 128 tanh units and 88 outputs: relax, hold, contract
+or extend for each joint, ten times a second.
+
+- **Training:** PPO, done offline in Python (`arm/`); the page only runs the trained networks.
+- **Rewards:** bringing the hand to the cube and touching it; for pushing, also bringing the cube to the circle.
+
+To retrain: `pip install mujoco gymnasium stable-baselines3`, then from `arm/`
+`python allena.py --compito tocca --passi 600000`, and rebuild the page with
+`python build.py ../arm.html touch=rete_tocca.zip`.

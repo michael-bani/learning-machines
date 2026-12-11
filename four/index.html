@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four in a row</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>Four in a row</h1>
+<div id="scores"></div>
+<canvas id="board" width="980" height="840" aria-label="Board. Tap a column to drop a disc."></canvas>
+<p id="state" aria-live="polite"></p>
+<div class="row"><button id="again">New game</button><button id="side">AI starts</button><button id="level">Level: hard</button></div>
+<div class="row"><button id="fresh">Learn from zero</button><button id="pre">Load trained brain</button><button id="run" hidden>Pause training</button></div>
+<section id="progress" hidden>
+<h2>Wins against a plain opponent</h2>
+<canvas id="chart" height="120" aria-label="Win rate while training"></canvas>
+<p id="stats"></p>
+</section>
+</main>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

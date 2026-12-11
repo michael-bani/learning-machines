@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>2048</h1>
+<div class="top"><div>Score<b id="score">0</b></div><div>Best<b id="best">0</b></div></div>
+<canvas id="board" width="960" height="960" aria-label="2048 board"></canvas>
+<p id="state" aria-live="polite"></p>
+<div id="moves"></div>
+<div class="row"><button id="run">Pause training</button><button id="speed">Speed 1×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="me" aria-pressed="false">I play</button></div>
+<h2>Average score</h2>
+<canvas id="chart" height="120" aria-label="Average score while training"></canvas>
+<p id="stats"></p>
+<footer>2048 by <a href="https://github.com/gabrielecirulli/2048">Gabriele Cirulli</a> (MIT)</footer>
+</main>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,41 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2048</title>
-<style>
-:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--c:#2a78d6}
-@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--c:#3987e5}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{max-width:520px;margin:auto;padding:16px}h1{font-size:24px;margin:8px 0}h2{font-size:15px;margin:18px 0 6px}p{margin:6px 0;color:var(--mute)}a{color:var(--c)}
-canvas{width:100%;display:block;touch-action:none}
-button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
-#moves div{border:1px solid var(--line);border-radius:8px;padding:4px;font-variant-numeric:tabular-nums}
-#moves div.best{background:var(--c);border-color:var(--c);color:#fff}
-.top{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.top div{background:#bbada0;color:#eee4da;border-radius:10px;text-align:center;padding:6px;font-size:12px}.top b{display:block;color:#fff;font-size:22px;font-variant-numeric:tabular-nums}
-footer{margin-top:20px;font-size:12px;color:var(--mute)}
-</style>
-</head>
-<body>
-<main>
-<a href="index.html">← Home</a>
-<h1>2048</h1>
-<div class="top"><div>Score<b id="score">0</b></div><div>Best<b id="best">0</b></div></div>
-<canvas id="board" width="960" height="960" aria-label="2048 board"></canvas>
-<p id="state" aria-live="polite"></p>
-<div id="moves"></div>
-<div class="row"><button id="run">Pause training</button><button id="speed">Speed 1×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="me" aria-pressed="false">I play</button></div>
-<h2>Average score</h2>
-<canvas id="chart" height="120" aria-label="Average score while training"></canvas>
-<p id="stats"></p>
-<footer>2048 by <a href="https://github.com/gabrielecirulli/2048">Gabriele Cirulli</a> (MIT)</footer>
-</main>
-<script src="2048-brain.js"></script>
-<script>
 const TUPLES=[[0,1,2,3],[4,5,6,7],[0,1,4,5],[1,2,5,6],[5,6,9,10],[0,1,2,4],[0,1,5,6],[0,1,2,5]];
 // every group is also read on the rotated and mirrored board
 const SYM=TUPLES.map(t=>Array.from({length:8},(_,s)=>t.map(p=>{let r=p>>2,c=p&3;if(s&4)c=3-c;for(let q=0;q<(s&3);q++)[r,c]=[c,3-r];return r*4+c})));
@@ -111,6 +73,3 @@ function frame(now){const dt=Math.min(50,now-prevT);prevT=now;
     $('stats').textContent=`${games.toLocaleString()} practice games · reach 512: ${pc(9)}% · 1024: ${pc(10)}% · 2048: ${pc(11)}%`}
   requestAnimationFrame(frame)}
 start(false);requestAnimationFrame(frame);
-</script>
-</body>
-</html>

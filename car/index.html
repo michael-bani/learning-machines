@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-driving car</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>Self-driving car</h1>
+<canvas id="map" width="480" height="600" aria-label="City map. Tap to set the destination."></canvas>
+<p id="state" aria-live="polite">Tap the map to set a destination</p>
+<p id="stats"></p>
+<div class="row"><button id="run">Pause training</button><button id="speed">Speed 5×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="gps" aria-pressed="true">Route guide</button></div>
+<h2>Rewards and penalties</h2>
+<label>Arriving: <output id="arrivev">10</output><input id="r_arrive" data-k="arrive" type="range" min="0" max="20" step="1" value="10"></label>
+<label>Crashing: <output id="crashv">-10</output><input id="r_crash" data-k="crash" type="range" min="-20" max="0" step="1" value="-10"></label>
+<label>Getting closer (×): <output id="progressv">1</output><input id="r_progress" data-k="progress" type="range" min="0" max="2" step="0.1" value="1"></label>
+<label>Every move: <output id="stepv">-0.05</output><input id="r_step" data-k="step" type="range" min="-0.5" max="0.5" step="0.05" value="-0.05"></label>
+</main>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

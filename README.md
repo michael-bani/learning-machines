@@ -1,69 +1,93 @@
 # Learning machines
 
-Six small networks that train in the browser, written in plain JavaScript.
-Open `index.html` to choose one.
+Small neural networks that learn to play games in the browser, written in plain JavaScript
+with no libraries and no build step.
 
-## Snake (`snake.html`)
+**Live:** https://michael-bani.github.io/learning-machines/
 
-A deep Q-network with 5,379 parameters: 17 inputs, 256 ReLU units, 3 outputs.
+Every demo can learn from zero while you watch, or load a saved network.
 
-- **Inputs:** danger ahead, right and left (3); current heading (4); food direction (4);
-  free squares before a wall or body piece in each of the three directions (3);
-  share of the board still reachable after each move (3).
-- **Outputs:** the estimated value of going straight, turning right or turning left.
-- **Rewards:** +10 for food, -10 for dying or going too long without eating.
-- **Training:** Adam, discount 0.9, batches of 64 from a replay memory, with a target network.
+## Layout
 
-It does not see the shape of its body, so a long snake can still trap itself.
+```
+index.html        home page
+style.css
+snake/            one folder per demo:
+car/                index.html  page
+guitar/             style.css   styles
+moon/               main.js     game, network and interface
+2048/               brain.js    saved weights
+four/
+```
 
-## Car (`cars.html`)
+To run it locally, start a web server in this folder (`python3 -m http.server`) and open
+http://localhost:8000.
 
-A deep Q-network with 5,513 parameters: 11 inputs, two layers of 64 ReLU units, 9 outputs.
+## Deep Q-networks
 
-- **Inputs:** five distances to the kerb, speed, direction to the route a short and a longer way ahead (4),
-  distance left to the destination.
-- **Outputs:** three steering choices times three pedals (accelerate, coast, brake). The car turns less at high speed.
-- **Rewards:** progress along the route, +10 on arrival, -10 for leaving the road.
-- **Route:** computed by shortest-path search, not learned. The network learns to drive it.
+All four use replay memory and a target network, and are trained with Adam.
 
-## Guitar chords (`guitar.html`)
+### Snake (`snake/`)
 
-A deep Q-network with 49,308 parameters: 98 inputs, two layers of 128 ReLU units, 156 outputs.
+17 inputs, 256 ReLU units, 3 outputs (5,379 weights).
 
-- **Inputs:** finger positions (13), chord notes (24), distance from each finger to each
-  note (48), what each string sounds (12), hand position (1).
+- **Inputs:** danger ahead, right and left; heading (4); food direction (4); free squares in each of the
+  three directions; share of the board still reachable after each move.
+- **Outputs:** go straight, turn right, turn left.
+- **Rewards:** +10 for food, -10 for dying or going too long without eating. Adjustable.
+
+You can also race the saved network. The snake does not see the shape of its body, so a long one can still
+trap itself.
+
+### Self-driving car (`car/`)
+
+11 inputs, two layers of 64 units, 9 outputs (5,513 weights). Tap the map to set the destination.
+
+- **Inputs:** five distances to the kerb, speed, direction to two points ahead on the route (4),
+  distance left.
+- **Outputs:** three steering choices times three pedals. The car turns less at high speed.
+- **Rewards:** progress along the route, arriving, leaving the road, a cost per move. Adjustable.
+  There is also a small penalty for driving close to the kerb.
+- **Route:** found by shortest-path search, not learned. It can be switched off.
+
+### Guitar chords (`guitar/`)
+
+98 inputs, two layers of 128 units, 156 outputs (49,308 weights). Double DQN.
+
+- **Inputs:** fingers (13), chord notes (24), distance from each finger to each note (48),
+  what each string sounds (12), hand position (1).
 - **Outputs:** place a finger (120), lift one (4), barre (5), move the hand (12), strum (15).
-  Moves that break the hand's limits are masked out.
-- **Rewards:** feedback for notes gained or lost, +10 for a correct strum, -3 for a wrong one,
-  and a small cost per move.
-- **Training:** double DQN with replay memory. It starts with one finger and gets another
-  after mastering five chords. A chord only counts if it uses its own number of fingers (1 to 4),
-  each holding down a strummed string.
+  Moves beyond the hand's limits are masked out.
+- **Rewards:** notes gained or lost, +10 for a correct strum, -3 for a wrong one, a small cost per move.
+- **Levels:** 20 chords. A chord counts only if it uses its own number of fingers (1 to 4), each holding
+  down a strummed string. Mastering five unlocks the next finger.
 
-## Moon landing (`moon.html`)
+### Moon landing (`moon/`)
 
-A deep Q-network with 5,126 parameters: 8 inputs, two layers of 64 ReLU units, 6 outputs.
+8 inputs, two layers of 64 units, 6 outputs (5,126 weights). Double DQN. Tap to move the pad.
 
-- **Inputs:** horizontal offset from the pad (coarse and fine), height, velocity (2, plus a clipped horizontal speed),
-  tilt, whether it is resting on the ground.
+- **Inputs:** offset from the pad (2), height, horizontal speed (2), vertical speed, tilt,
+  resting on the ground.
 - **Outputs:** nothing, engine, turn left, turn right, engine with either turn.
-- **Rewards:** getting closer, slower and more upright; +10 for a soft landing on the pad, -6 for a crash.
-- **Training:** double DQN with replay memory and a target network.
+- **Rewards:** getting closer, slower and more upright; landing, crashing, engine use. Adjustable.
 
-## 2048 (`2048.html`)
+## N-tuple networks
 
-An n-tuple network: eight groups of four cells, each with its own table of 65,536 weights, also read on
-the rotated and mirrored board. The value of a board is the sum of the entries it matches.
+An n-tuple network has no hidden layers. It looks at fixed groups of cells, keeps one table of weights per
+group, and adds up the entries that match the current board. Both are trained by temporal difference learning.
 
-- **Moves:** the one with the highest immediate points plus value of the resulting board.
-- **Training:** temporal difference learning. The saved brain was trained for about 160,000 games.
+### 2048 (`2048/`)
 
-The game 2048 is by [Gabriele Cirulli](https://github.com/gabrielecirulli/2048) (MIT). The rules are reimplemented here.
+Eight groups of four cells, each with 65,536 weights, also read on the rotated and mirrored board.
+It picks the move with the highest immediate points plus value of the resulting board.
+The saved network was trained for about 160,000 games. You can play yourself and see its suggestion.
 
-## Four in a row (`four.html`)
+2048 is by [Gabriele Cirulli](https://github.com/gabrielecirulli/2048) (MIT). The rules are reimplemented here.
 
-An n-tuple network: 118 groups of cells (all lines of four, plus 2x3 and 3x2 blocks), 218,368 weights.
-Each cell is empty, empty and playable, red or yellow. Positions are also read mirrored.
+### Four in a row (`four/`)
 
-- **Moves:** alpha-beta search, 1 to 7 moves ahead, scored by the network.
-- **Training:** temporal difference learning from games against itself. The saved brain played about 3.5 million.
+118 groups of cells (all lines of four, plus 2x3 and 3x2 blocks), 218,368 weights, also read mirrored.
+Each cell is empty, empty and playable, red or yellow.
+
+- **Moves:** alpha-beta search 1, 3 or 7 moves ahead, scored by the network.
+- **Training:** games against itself. The saved network played about 3.5 million.

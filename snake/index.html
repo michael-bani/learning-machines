@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake that learns in your browser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><p><a href="../">← Home</a></p><h1>Snake</h1>
+</header>
+
+<section>
+<h2 id="mode">Learning from scratch</h2>
+<canvas id="board" width="384" height="384" aria-label="Snake board"></canvas>
+<p id="stats"></p>
+<div class="row"><button id="play">Pause</button><button id="fresh" aria-pressed="true">Start from zero</button><button id="pre" aria-pressed="false">Load trained brain</button></div>
+<label>Speed: <output id="spv"></output><input id="speed" type="range" min="0" max="4" value="2"></label>
+</section>
+
+<section>
+<h2>Inputs</h2>
+<div id="in"></div>
+<h2 style="margin-top:14px">Move values</h2>
+<div id="qs"></div>
+<h2 style="margin-top:14px">Rewards</h2>
+<label>Eating food: <output id="rfv"></output><input id="rf" type="range" min="0" max="20" value="10"></label>
+<label>Dying: <output id="rdv"></output><input id="rd" type="range" min="-20" max="0" value="-10"></label>
+<label>Every other step: <output id="rsv"></output><input id="rs" type="range" min="-1" max="1" step="0.1" value="0"></label>
+</section>
+
+<section class="wide">
+<h2>Score per game</h2>
+<canvas id="chart" height="180" aria-label="Score per game"></canvas>
+<p id="tip">&nbsp;</p>
+</section>
+
+<section class="wide" id="race">
+<h2>Race</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<div><p id="you">You: 0</p><canvas id="mine" width="384" height="384"></canvas></div>
+<div><p id="ai">AI: 0</p><canvas id="theirs" width="384" height="384"></canvas></div></div>
+<div id="pad"><span></span><button data-d="0">↑</button><span></span><button data-d="3">←</button><button data-d="2">↓</button><button data-d="1">→</button></div>
+<div class="row"><button id="go">Start race</button><span id="result"></span></div>
+</section>
+
+</main>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

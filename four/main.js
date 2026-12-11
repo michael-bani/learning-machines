@@ -1,38 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Four in a row</title>
-<style>
-:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--c:#2a78d6}
-@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--c:#3987e5}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{max-width:520px;margin:auto;padding:16px}h1{font-size:24px;margin:8px 0}h2{font-size:15px;margin:18px 0 6px}p{margin:6px 0;color:var(--mute)}a{color:var(--c)}
-canvas{width:100%;display:block;touch-action:manipulation}#board{cursor:pointer}
-button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#scores{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--mute);margin-bottom:4px;font-variant-numeric:tabular-nums}
-#scores .best{color:var(--c);font-weight:700}
-</style>
-</head>
-<body>
-<main>
-<a href="index.html">← Home</a>
-<h1>Four in a row</h1>
-<div id="scores"></div>
-<canvas id="board" width="980" height="840" aria-label="Board. Tap a column to drop a disc."></canvas>
-<p id="state" aria-live="polite"></p>
-<div class="row"><button id="again">New game</button><button id="side">AI starts</button><button id="level">Level: hard</button></div>
-<div class="row"><button id="fresh">Learn from zero</button><button id="pre">Load trained brain</button><button id="run" hidden>Pause training</button></div>
-<section id="progress" hidden>
-<h2>Wins against a plain opponent</h2>
-<canvas id="chart" height="120" aria-label="Win rate while training"></canvas>
-<p id="stats"></p>
-</section>
-</main>
-<script src="four-brain.js"></script>
-<script>
 // cell = column*6+row, row 0 at the bottom
 const TUPLES=[];
 for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]])for(let c=0;c<7;c++)for(let r=0;r<6;r++){const ec=c+3*dx,er=r+3*dy;if(ec<7&&er>=0&&er<6)TUPLES.push([0,1,2,3].map(i=>(c+i*dx)*6+r+i*dy))}
@@ -108,6 +73,3 @@ function frame(now){const dt=Math.min(50,now-prev);prev=now;
   else wait=0;
   requestAnimationFrame(frame)}
 start(true);requestAnimationFrame(frame);
-</script>
-</body>
-</html>

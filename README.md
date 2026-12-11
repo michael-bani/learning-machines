@@ -1,6 +1,6 @@
 # Learning machines
 
-Four small neural networks that train in the browser, written in plain JavaScript.
+Five small networks that train in the browser, written in plain JavaScript.
 Open `index.html` to choose one.
 
 ## Snake (`snake.html`)
@@ -49,3 +49,13 @@ A deep Q-network with 5,126 parameters: 8 inputs, two layers of 64 ReLU units, 6
 - **Outputs:** nothing, engine, turn left, turn right, engine with either turn.
 - **Rewards:** getting closer, slower and more upright; +10 for a soft landing on the pad, -6 for a crash.
 - **Training:** double DQN with replay memory and a target network.
+
+## 2048 (`2048.html`)
+
+An n-tuple network: eight groups of four cells, each with its own table of 65,536 weights, also read on
+the rotated and mirrored board. The value of a board is the sum of the entries it matches.
+
+- **Moves:** the one with the highest immediate points plus value of the resulting board.
+- **Training:** temporal difference learning. The saved brain was trained for about 160,000 games.
+
+The game 2048 is by [Gabriele Cirulli](https://github.com/gabrielecirulli/2048) (MIT). The rules are reimplemented here.

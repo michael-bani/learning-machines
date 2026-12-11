@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048</title>
+<style>
+:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--c:#2a78d6}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--c:#3987e5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{font-size:24px;margin:8px 0}h2{font-size:15px;margin:18px 0 6px}p{margin:6px 0;color:var(--mute)}a{color:var(--c)}
+canvas{width:100%;display:block;touch-action:none}
+button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+#moves div{border:1px solid var(--line);border-radius:8px;padding:4px;font-variant-numeric:tabular-nums}
+#moves div.best{background:var(--c);border-color:var(--c);color:#fff}
+footer{margin-top:20px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html">← Home</a>
+<h1>2048</h1>
+<canvas id="board" width="480" height="480" aria-label="2048 board"></canvas>
+<p id="state" aria-live="polite"></p>
+<div id="moves"></div>
+<div class="row"><button id="run">Pause training</button><button id="speed">Speed 5×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="me" aria-pressed="false">I play</button></div>
+<h2>Average score</h2>
+<canvas id="chart" height="120" aria-label="Average score while training"></canvas>
+<p id="stats"></p>
+<footer>2048 by <a href="https://github.com/gabrielecirulli/2048">Gabriele Cirulli</a> (MIT)</footer>
+</main>
+<script src="2048-brain.js"></script>
+<script>
+const TUPLES=[[0,1,2,3],[4,5,6,7],[0,1,4,5],[1,2,5,6],[5,6,9,10],[0,1,2,4],[0,1,5,6],[0,1,2,5]];
+// every group is also read on the rotated and mirrored board
+const SYM=TUPLES.map(t=>Array.from({length:8},(_,s)=>t.map(p=>{let r=p>>2,c=p&3;if(s&4)c=3-c;for(let q=0;q<(s&3);q++)[r,c]=[c,3-r];return r*4+c})));
+const NF=TUPLES.length*8,F=new Int32Array(NF);
+function feats(b){let n=0;for(let t=0;t<SYM.length;t++)for(let s=0;s<8;s++){const c=SYM[t][s];F[n++]=t<<16|b[c[0]]|b[c[1]]<<4|b[c[2]]<<8|b[c[3]]<<12}}
+let W=new Float32Array(TUPLES.length<<16);
+const value=b=>{feats(b);let v=0;for(let i=0;i<NF;i++)v+=W[F[i]];return v};
+function learn(b,error){feats(b);const d=.1*error/NF;for(let i=0;i<NF;i++)W[F[i]]+=d}
+const LINES=[0,1,2,3].map(d=>[0,1,2,3].map(i=>[0,1,2,3].map(k=>d===0?k*4+i:d===1?i*4+3-k:d===2?(3-k)*4+i:i*4+k)));
+// 0 up, 1 right, 2 down, 3 left
+function move(b,d){const o=new Uint8Array(16);let reward=0,changed=false;
+  for(const idx of LINES[d]){let n=0,last=0;for(const p of idx){const v=b[p];if(!v)continue;if(v===last&&v<15){o[idx[n-1]]++;reward+=1<<(v+1);last=0}else{o[idx[n++]]=v;last=v}}for(const p of idx)if(o[p]!==b[p])changed=true}
+  return changed?{board:o,reward}:null}
+function spawn(b){const e=[];for(let i=0;i<16;i++)if(!b[i])e.push(i);if(e.length)b[e[Math.random()*e.length|0]]=Math.random()<.9?1:2}
+const fresh=()=>{const b=new Uint8Array(16);spawn(b);spawn(b);return{b,score:0,prev:null,over:false}};
+const options=b=>[0,1,2,3].map(d=>{const m=move(b,d);if(m)m.v=m.reward+value(m.board);return m});
+const pick=o=>o.reduce((best,m,d)=>m&&(best<0||m.v>o[best].v)?d:best,-1);
+
+let games,recent,history,training,mine=false,shown=fresh(),practice=fresh(),speed=5,acc=0,prevT=0,pause=0,number=1,trained=false,charted=0;
+// one move of background practice
+function practise(){const g=practice,o=options(g.b),d=pick(o);
+  if(g.prev)learn(g.prev,(d<0?0:o[d].v)-value(g.prev));
+  if(d<0){games++;recent.push([g.score,Math.max(...g.b)]);if(recent.length>100)recent.shift();
+    if(games%100===0){history.push(recent.reduce((a,r)=>a+r[0],0)/recent.length);if(history.length>400)history=history.filter((_,i)=>i%2)}practice=fresh();return}
+  g.prev=o[d].board;g.score+=o[d].reward;g.b=o[d].board.slice();spawn(g.b)}
+function play(d){const m=move(shown.b,d);if(!m)return;shown.score+=m.reward;shown.b=m.board;spawn(shown.b);shown.over=pick(options(shown.b))<0}
+function start(load){trained=load;W=new Float32Array(TUPLES.length<<16);
+  if(load){const q=new Int16Array(Uint8Array.from(atob(BRAIN),c=>c.charCodeAt(0)).buffer);for(let i=0;i<q.length;i++)W[i]=q[i]/1.834681}
+  games=0;recent=[];history=[];practice=fresh();shown=fresh();number=1;pause=0;training=!load;$run();chart()}
+const $=id=>document.getElementById(id),$run=()=>$('run').textContent=training?'Pause training':'Resume training';
+const COLORS=['#cdc1b4','#eee4da','#ede0c8','#f2b179','#f59563','#f67c5f','#f65e3b','#edcf72','#edcc61','#edc850','#edc53f','#edc22e','#3c3a32','#3c3a32','#3c3a32','#3c3a32'];
+function draw(){const c=$('board').getContext('2d');c.fillStyle='#bbada0';c.beginPath();c.roundRect(0,0,480,480,12);c.fill();
+  shown.b.forEach((v,i)=>{const x=12+(i%4)*117,y=12+(i>>2)*117;c.fillStyle=COLORS[v];c.beginPath();c.roundRect(x,y,105,105,8);c.fill();
+    if(!v)return;const n=1<<v;c.fillStyle=v<3?'#776e65':'#f9f6f2';c.font=`700 ${n<100?52:n<1000?44:n<10000?36:30}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(n,x+52.5,y+55)});
+  if(shown.over){c.fillStyle='#eee4dab0';c.beginPath();c.roundRect(0,0,480,480,12);c.fill();c.fillStyle='#776e65';c.font='700 44px system-ui';c.textAlign='center';c.fillText('Game over',240,240)}}
+function moves(){const o=shown.over?[0,0,0,0]:options(shown.b),d=shown.over?-1:pick(o);
+  $('moves').innerHTML=['↑','→','↓','←'].map((a,i)=>`<div class="${i===d?'best':''}">${a}<br>${o[i]?Math.round(o[i].v).toLocaleString():'–'}</div>`).join('')}
+function chart(){const cv=$('chart'),W2=cv.clientWidth,r=devicePixelRatio||1;cv.width=W2*r;cv.height=120*r;const c=cv.getContext('2d');c.scale(r,r);
+  const css=getComputedStyle(document.documentElement),top=Math.max(5000,...history),Y=v=>104-98*v/top;c.font='11px system-ui';c.fillStyle=css.getPropertyValue('--mute');c.strokeStyle=css.getPropertyValue('--line');
+  for(const v of[0,top/2,top]){c.beginPath();c.moveTo(44,Y(v));c.lineTo(W2,Y(v));c.stroke();c.fillText(Math.round(v).toLocaleString(),0,Y(v)+4)}
+  c.strokeStyle=css.getPropertyValue('--c');c.lineWidth=2;c.beginPath();history.forEach((v,i)=>c.lineTo(44+(W2-46)*i/Math.max(1,history.length-1),Y(v)));c.stroke()}
+$('run').onclick=()=>{training=!training;$run()};
+$('speed').onclick=()=>{speed={5:25,25:1,1:5}[speed];$('speed').textContent=`Speed ${speed}×`};
+$('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
+$('me').onclick=()=>{mine=!mine;$('me').setAttribute('aria-pressed',mine);shown=fresh();pause=0};
+addEventListener('keydown',e=>{const d={arrowup:0,arrowright:1,arrowdown:2,arrowleft:3,w:0,d:1,s:2,a:3}[e.key.toLowerCase()];if(d!==undefined&&mine){e.preventDefault();play(d)}});
+let sx,sy;$('board').onpointerdown=e=>{sx=e.clientX;sy=e.clientY};
+$('board').onpointerup=e=>{if(!mine)return;if(shown.over){shown=fresh();return}const x=e.clientX-sx,y=e.clientY-sy;if(Math.hypot(x,y)>25)play(Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0))};
+function frame(now){const dt=Math.min(50,now-prevT);prevT=now;
+  if(training){const t0=performance.now();while(performance.now()-t0<10)practise()}
+  if(!mine){acc+=dt*4*speed/1000;while(acc>=1){acc--;
+      if(pause>0){if(--pause===0){shown=fresh();number=games+1}continue}
+      const d=pick(options(shown.b));if(d<0){shown.over=true;pause=8*speed}else play(d)}}
+  draw();moves();
+  $('state').textContent=(mine?'Your game':trained?'Trained brain':`Game ${number}`)+` · score ${shown.score.toLocaleString()}`;
+  if(now-charted>500){charted=now;chart();const pc=t=>recent.length?Math.round(100*recent.filter(r=>r[1]>=t).length/recent.length):0;
+    $('stats').textContent=`${games.toLocaleString()} practice games · reach 512: ${pc(9)}% · 1024: ${pc(10)}% · 2048: ${pc(11)}%`}
+  requestAnimationFrame(frame)}
+start(false);requestAnimationFrame(frame);
+</script>
+</body>
+</html>

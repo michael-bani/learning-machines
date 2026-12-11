@@ -106,9 +106,17 @@ const PRETRAINED="4+6nvlqGQT46kus9TZ4UvhWT8jsUGNG9PZ+DPqU/tryFTLs+yI6MvYoicj5l14
 const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const cv=$('map'),ctx=cv.getContext('2d');
 let agent,car,running,gps=true,pause=0,flag=false,waiting=false,acc=0,prev=0;
-function place(){const goal=car?car.goal:null;car=new Drive();car.gps=gps;if(goal!==null)car.setGoal(goal)}
+// while training, every drive on screen is one attempt: same start, with the brain as it is then
+let fails=[],trail=[],brain=null,attempt=0;
+function place(){const goal=car?car.goal:cellAt(440,560);car=new Drive();car.gps=gps;trail=[];
+  if(running){Object.assign(car,{x:44,y:44,a:0,v:1});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${attempt}`}else brain=agent.net;
+  car.setGoal(goal)}
+// failed attempts stay behind, grey and see-through
+function ghosts(){fails.forEach((t,i)=>{const o=.2+.25*(i+1)/fails.length,[x,y,a]=t[t.length-1];ctx.strokeStyle=ctx.fillStyle='#e4e4e4';ctx.lineWidth=2;
+  ctx.globalAlpha=o*.6;ctx.beginPath();t.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py));ctx.stroke();
+  ctx.globalAlpha=o+.15;ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillRect(-10,-6,20,12);ctx.restore()});ctx.globalAlpha=1}
 function start(trained){agent=new Agent(trained?new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer):undefined);
-  running=!trained;$('run').textContent=running?'Pause training':'Resume training';flag=false;waiting=false;pause=0;car=null;place()}
+  running=!trained;$('run').textContent=running?'Pause training':'Resume training';flag=false;waiting=false;pause=0;car=null;fails=[];attempt=0;place()}
 function road(){ctx.lineCap=ctx.lineJoin='round';const draw=()=>{for(const p of STREETS){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}ctx.beginPath();ctx.arc(ROUND[0],ROUND[1],ROUND[2],0,7);ctx.stroke()};
   ctx.strokeStyle=css('--road');ctx.lineWidth=HALF*2;draw();ctx.fillStyle=css('--land');ctx.beginPath();ctx.arc(ROUND[0],ROUND[1],18,0,7);ctx.fill();
   ctx.strokeStyle='#ffffff70';ctx.lineWidth=1.5;ctx.setLineDash([8,10]);draw();ctx.setLineDash([])}
@@ -116,24 +124,33 @@ function draw(){ctx.fillStyle=css('--land');ctx.fillRect(0,0,W,H);road();
   if(gps){ctx.strokeStyle=css('--c');ctx.lineWidth=4;ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(car.x,car.y);for(const[x,y]of car.path(200))ctx.lineTo(x,y);ctx.stroke();ctx.globalAlpha=1}
   ctx.fillStyle='#e34948';ctx.beginPath();ctx.arc(car.gx,car.gy,9,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
   if(car.rays){ctx.strokeStyle='#eda100';ctx.lineWidth=1;RAYS.forEach((o,i)=>{ctx.beginPath();ctx.moveTo(car.x,car.y);ctx.lineTo(car.x+Math.cos(car.a+o)*car.rays[i]*120,car.y+Math.sin(car.a+o)*car.rays[i]*120);ctx.stroke()})}
+  ghosts();
+  // a crashed car is already among the grey ones
+  if(car.over&&car.result!=='arrived')return;
   ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.a);ctx.fillStyle='#eda100';ctx.fillRect(-10,-6,20,12);ctx.fillStyle='#fff';ctx.fillRect(5,-5,3,10);ctx.restore()}
 // one move of the car on screen
-function drive(){if(waiting)return;if(pause>0){if(--pause===0){if(car.result==='arrived'){flag=false;car.setGoal(CELLS[Math.random()*CELLS.length|0])}else place()}return}
-  car.step(agent.net.best(car.state()));
-  if(car.over){if(car.result==='arrived'&&flag){waiting=true;$('state').textContent='Arrived · tap the next destination';return}pause=45;$('state').textContent={arrived:'Arrived',crash:'Crashed',lost:'Gave up'}[car.result]}
-  else $('state').textContent=`Speed ${Math.round(car.v*20)} km/h`+(flag?'':' · tap to set a destination')}
+function drive(){if(waiting)return;if(pause>0){if(--pause===0){if(car.result==='arrived'&&!running){flag=false;car.setGoal(CELLS[Math.random()*CELLS.length|0])}else place()}return}
+  car.step(brain.best(car.state()));trail.push([car.x,car.y,car.a]);
+  if(car.over){const how={arrived:'Arrived',crash:'Crashed',lost:'Gave up'}[car.result];
+    if(car.result!=='arrived'){fails.push(trail);if(fails.length>14)fails.shift()}
+    if(running){$('state').textContent=`Attempt ${attempt} · ${how}`;pause=45}
+    else if(car.result==='arrived'&&flag){waiting=true;$('state').textContent='Arrived · tap the next destination'}
+    else{$('state').textContent=how;pause=45}}
+  else $('state').textContent=(running?`Attempt ${attempt} · `:'')+`Speed ${Math.round(car.v*20)} km/h`+(flag||running?'':' · tap to set a destination')}
 cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
-  if(car.result==='crash'||car.result==='lost'){place()}pause=0;waiting=false;flag=true;car.setGoal(cellAt(x,y))};
+  const goal=cellAt(x,y);pause=0;waiting=false;flag=true;
+  if(running){car.goal=goal;fails=[];place();return}
+  if(car.result==='crash'||car.result==='lost')place();car.setGoal(goal)};
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
-$('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause training':'Resume training'};
+$('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause training':'Resume training';waiting=false;pause=0;if(running)place();else brain=agent.net};
 $('gps').onclick=()=>{gps=!gps;car.gps=gps;$('gps').setAttribute('aria-pressed',gps)};
 function frame(now){const dt=Math.min(50,now-prev);prev=now;
-  if(running){const t0=performance.now();while(performance.now()-t0<10)agent.learn()}
+  if(running){const t0=performance.now();while(agent.trips<attempt*15&&performance.now()-t0<10)agent.learn()}
   acc+=dt*60/1000;while(acc>=1){acc--;drive()}
   draw();const r=agent.recent;
   $('stats').textContent=`${agent.trips.toLocaleString()} practice trips`+(r.length?` · ${Math.round(100*r.reduce((a,b)=>a+b)/r.length)}% arrive`:'');
   requestAnimationFrame(frame)}
-start(true);requestAnimationFrame(frame);
+start(false);requestAnimationFrame(frame);
 </script>
 </body>
 </html>

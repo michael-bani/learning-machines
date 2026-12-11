@@ -22,7 +22,7 @@ button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(-
 <canvas id="map" width="480" height="600" aria-label="City map. Tap to set the destination."></canvas>
 <p id="state" aria-live="polite">Tap the map to set a destination</p>
 <p id="stats"></p>
-<div class="row"><button id="run">Pause training</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="gps" aria-pressed="true">Route guide</button></div>
+<div class="row"><button id="run">Pause training</button><button id="speed">Speed 5×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="gps" aria-pressed="true">Route guide</button></div>
 </main>
 <script>
 const W=480,H=600,HALF=22,C=8,GW=W/C,GH=H/C,NI=11,NH=64,NA=9,RAYS=[-1.5,-.6,0,.6,1.5];
@@ -109,8 +109,10 @@ let agent,car,running,gps=true,pause=0,flag=false,waiting=false,acc=0,prev=0;
 // while training, every drive on screen is one attempt: same start, with the brain as it is then
 let fails=[],trail=[],brain=null,attempt=0;
 function place(){const goal=car?car.goal:cellAt(440,560);car=new Drive();car.gps=gps;trail=[];
-  if(running){Object.assign(car,{x:44,y:44,a:0,v:1});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${attempt}`}else brain=agent.net;
+  if(running){Object.assign(car,{x:44,y:44,a:0,v:1});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${shown()}`}else brain=agent.net;
   car.setGoal(goal)}
+const shown=()=>attempt*10-9;
+let speed=5;
 // failed attempts stay behind, grey and see-through
 function ghosts(){fails.forEach((t,i)=>{const o=.2+.25*(i+1)/fails.length,[x,y,a]=t[t.length-1];ctx.strokeStyle=ctx.fillStyle='#e4e4e4';ctx.lineWidth=2;
   ctx.globalAlpha=o*.6;ctx.beginPath();t.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py));ctx.stroke();
@@ -133,20 +135,21 @@ function drive(){if(waiting)return;if(pause>0){if(--pause===0){if(car.result==='
   car.step(brain.best(car.state()));trail.push([car.x,car.y,car.a]);
   if(car.over){const how={arrived:'Arrived',crash:'Crashed',lost:'Gave up'}[car.result];
     if(car.result!=='arrived'){fails.push(trail);if(fails.length>14)fails.shift()}
-    if(running){$('state').textContent=`Attempt ${attempt} · ${how}`;pause=45}
+    if(running){$('state').textContent=`Attempt ${shown()} · ${how}`;pause=45}
     else if(car.result==='arrived'&&flag){waiting=true;$('state').textContent='Arrived · tap the next destination'}
     else{$('state').textContent=how;pause=45}}
-  else $('state').textContent=(running?`Attempt ${attempt} · `:'')+`Speed ${Math.round(car.v*20)} km/h`+(flag||running?'':' · tap to set a destination')}
+  else $('state').textContent=(running?`Attempt ${shown()} · `:'')+`Speed ${Math.round(car.v*20)} km/h`+(flag||running?'':' · tap to set a destination')}
 cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
   const goal=cellAt(x,y);pause=0;waiting=false;flag=true;
   if(running){car.goal=goal;fails=[];place();return}
   if(car.result==='crash'||car.result==='lost')place();car.setGoal(goal)};
+$('speed').onclick=()=>{speed={5:15,15:1,1:5}[speed];$('speed').textContent=`Speed ${speed}×`};
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause training':'Resume training';waiting=false;pause=0;if(running)place();else brain=agent.net};
 $('gps').onclick=()=>{gps=!gps;car.gps=gps;$('gps').setAttribute('aria-pressed',gps)};
 function frame(now){const dt=Math.min(50,now-prev);prev=now;
-  if(running){const t0=performance.now();while(agent.trips<attempt*15&&performance.now()-t0<10)agent.learn()}
-  acc+=dt*60/1000;while(acc>=1){acc--;drive()}
+  if(running){const t0=performance.now();while(agent.trips<attempt*10&&performance.now()-t0<10)agent.learn()}
+  acc+=dt*60/1000*(running?speed:1);while(acc>=1){acc--;drive()}
   draw();const r=agent.recent;
   $('stats').textContent=`${agent.trips.toLocaleString()} practice trips`+(r.length?` · ${Math.round(100*r.reduce((a,b)=>a+b)/r.length)}% arrive`:'');
   requestAnimationFrame(frame)}

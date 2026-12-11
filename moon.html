@@ -21,7 +21,7 @@ button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:
 <canvas id="sky" width="480" height="600" aria-label="Tap to move the landing pad."></canvas>
 <p id="state" aria-live="polite">Tap to move the landing pad</p>
 <p id="stats"></p>
-<div class="row"><button id="run">Pause training</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button></div>
+<div class="row"><button id="run">Pause training</button><button id="speed">Speed 5×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button></div>
 </main>
 <script>
 const W=480,H=600,GROUND=540,PAD=44,NI=8,NH=64,NA=6,SKIP=4;
@@ -86,13 +86,15 @@ const STARS=Array.from({length:90},(_,i)=>[(i*197.3)%W,(i*83.7+i*i*7.1)%(GROUND-
 let fails=[],brain=null,attempt=0;
 const mark=e=>(e.trail||(e.trail=[])).push([e.x,e.y-6,e.a]);
 function failed(e){mark(e);fails.push(e.trail);if(fails.length>14)fails.shift()}
+const shown=()=>attempt*10-9;
+let speed=5;
 // failed attempts stay behind, grey and see-through
 function ghosts(c){fails.forEach((t,i)=>{const o=.2+.25*(i+1)/fails.length,[x,y,a]=t[t.length-1];c.strokeStyle=c.fillStyle='#b9bcc4';c.lineWidth=2;
   c.globalAlpha=o*.6;c.beginPath();t.forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));c.stroke();
   c.globalAlpha=o+.1;c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.arc(0,-4,12,Math.PI,0);c.lineTo(12,8);c.lineTo(-12,8);c.fill();c.restore()});c.globalAlpha=1}
 // while training, every flight on screen is one attempt: same start, with the brain as it is at take-off
 function place(){const pad=ship?ship.pad:340;ship=new Lander();ship.fly();ship.pad=pad;hold=0;
-  if(running){Object.assign(ship,{x:80,y:100,vx:.5,vy:0,a:0});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${attempt}`}else brain=agent.net;
+  if(running){Object.assign(ship,{x:80,y:100,vx:.5,vy:0,a:0});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${shown()}`}else brain=agent.net;
   ship.begin()}
 function start(trained){agent=new Agent(trained?new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer):undefined);
   running=!trained;$('run').textContent=running?'Pause training':'Resume training';fails=[];attempt=0;ship=null;pause=0;place()}
@@ -119,18 +121,19 @@ function fly(){if(pause>0){if(--pause===0)place();return}
   mark(ship);ship.frame(action);hold--;
   if(hold===0||ship.over){ship.settle();hold=0}
   if(ship.over){const how={landed:'Landed',crash:'Crashed',lost:'Out of time'}[ship.result];
-    $('state').textContent=running?`Attempt ${attempt} · ${how}`:ship.result==='landed'?'Landed · tap the next spot':how;
+    $('state').textContent=running?`Attempt ${shown()} · ${how}`:ship.result==='landed'?'Landed · tap the next spot':how;
     if(ship.result!=='landed')failed(ship);else ship.trail=[];
     if(running||ship.result!=='landed')pause=60}
-  else $('state').textContent=(running?`Attempt ${attempt} · `:'')+`Speed ${Math.hypot(ship.vx,ship.vy).toFixed(1)} · height ${Math.round(GROUND-ship.y)}`}
+  else $('state').textContent=(running?`Attempt ${shown()} · `:'')+`Speed ${Math.hypot(ship.vx,ship.vy).toFixed(1)} · height ${Math.round(GROUND-ship.y)}`}
 cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width;
   if(running){ship.setPad(x);pause=0;fails=[];place();return}
   if(ship.result==='crash'||ship.result==='lost'){pause=0;place()}ship.setPad(x);hold=0};
+$('speed').onclick=()=>{speed={5:15,15:1,1:5}[speed];$('speed').textContent=`Speed ${speed}×`};
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
 $('run').onclick=()=>{running=!running;if(!running)brain=agent.net;else{pause=0;place()};$('run').textContent=running?'Pause training':'Resume training'};
 function frame(now){const dt=Math.min(50,now-prev);prev=now;
-  if(running){const t0=performance.now();while(agent.trips<attempt*100&&performance.now()-t0<10)agent.learn()}
-  acc+=dt*60/1000;while(acc>=1){acc--;fly()}
+  if(running){const t0=performance.now();while(agent.trips<attempt*10&&performance.now()-t0<10)agent.learn()}
+  acc+=dt*60/1000*(running?speed:1);while(acc>=1){acc--;fly()}
   draw();const r=agent.recent;
   $('stats').textContent=`${agent.trips.toLocaleString()} practice flights`+(r.length?` · ${Math.round(100*r.reduce((a,b)=>a+b)/r.length)}% land`:'');
   requestAnimationFrame(frame)}

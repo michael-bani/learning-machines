@@ -1,4 +1,4 @@
-"""Write ../brain.js from saved networks: python export.py touch=touch.zip push=push.zip"""
+"""Write ../brain.js from saved networks: python export.py touch=touch.zip push=push.zip pick=pick.zip"""
 import base64
 import json
 import sys

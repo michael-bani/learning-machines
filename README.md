@@ -101,14 +101,18 @@ An arm with a five-finger hand, 22 joints, simulated with MuJoCo (loaded from js
 ten times a second.
 
 - **Rewards:** bringing the hand to the cube and touching it; for pushing, also bringing the cube to the circle.
-- **Training:** stable-baselines3 PPO; the page only runs the saved networks.
+- **Tasks:** touch the cube, push it onto a circle, and pick up a ball, turn the hand over and keep the ball on the palm
+  (94 inputs, two layers of 256 units; model in `arm/ball.xml`).
+- **Training:** done beforehand in Python; the page only runs the saved networks. Touching and pushing are plain
+  stable-baselines3 PPO. Picking up was too hard for PPO alone: a scripted controller (`istruttore.py`) first showed
+  the network how to grasp (imitation with DAgger), then PPO improved it. `prendi.py` is that task's environment.
 
 To retrain, from `arm/train/`:
 
 ```
 python train.py --task touch --steps 600000
 python train.py --task push --steps 2000000 --resume touch.zip
-python export.py touch=touch.zip push=push.zip
+python export.py touch=touch.zip push=push.zip pick=pick.zip
 ```
 
 ## NEAT (NeuroEvolution of Augmenting Topologies)

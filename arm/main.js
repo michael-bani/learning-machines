@@ -3,39 +3,57 @@ const MUJOCO='https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.1.0/mujoco.js';
 const $=id=>document.getElementById(id),cv=$('view'),g=cv.getContext('2d');
 let mj;
 try{mj=await(await import(MUJOCO)).default()}catch(e){$('state').textContent='The physics engine could not load. Check the connection and reload.';throw e}
-const XML=await(await fetch('braccio.xml')).text();
-const model=mj.MjModel.from_xml_string(XML),data=new mj.MjData(model);
-const id=(type,name)=>mj.mj_name2id(model,type.value,name),OBJ=mj.mjtObj;
-const N=model.nu,TURNS=60;
-const joint=Array.from({length:N},(_,i)=>model.actuator_trnid[2*i]);
-const qadr=joint.map(j=>model.jnt_qposadr[j]),vadr=joint.map(j=>model.jnt_dofadr[j]);
-const lo=joint.map(j=>model.jnt_range[2*j]),hi=joint.map(j=>model.jnt_range[2*j+1]);
-const vel=joint.map((_,i)=>i<4?1.5:i<6?2.5:4);
-const grip=id(OBJ.mjOBJ_SITE,'presa'),goal=id(OBJ.mjOBJ_SITE,'meta'),cube=id(OBJ.mjOBJ_BODY,'cubo'),cubeGeom=id(OBJ.mjOBJ_GEOM,'cubo'),hand=id(OBJ.mjOBJ_BODY,'mano');
-const cubeQ=model.jnt_qposadr[model.body_jntadr[cube]];
-const handGeom=new Set();
-for(let i=0;i<model.ngeom;i++)for(let b=model.geom_bodyid[i];b;b=model.body_parentid[b])if(b===hand){handGeom.add(i);break}
+let model,data,N,joint,qadr,vadr,lo,hi,vel,grip,goal,cube,cubeGeom,hand,cubeQ,cubeV,handGeom,partOf,palm;
+const loaded={};
+async function setup(file,arm){
+  if(!loaded[file])loaded[file]=await(await fetch(file)).text();
+  model=mj.MjModel.from_xml_string(loaded[file]);data=new mj.MjData(model);
+  const id=(type,name)=>mj.mj_name2id(model,type.value,name),OBJ=mj.mjtObj;
+  N=model.nu;
+  joint=Array.from({length:N},(_,i)=>model.actuator_trnid[2*i]);
+  qadr=joint.map(j=>model.jnt_qposadr[j]);vadr=joint.map(j=>model.jnt_dofadr[j]);
+  lo=joint.map(j=>model.jnt_range[2*j]);hi=joint.map(j=>model.jnt_range[2*j+1]);
+  vel=joint.map((_,i)=>i<4?arm:i<6?2.5:4);
+  grip=id(OBJ.mjOBJ_SITE,'presa');goal=id(OBJ.mjOBJ_SITE,'meta');cube=id(OBJ.mjOBJ_BODY,'cubo');cubeGeom=id(OBJ.mjOBJ_GEOM,'cubo');hand=id(OBJ.mjOBJ_BODY,'mano');
+  cubeQ=model.jnt_qposadr[model.body_jntadr[cube]];cubeV=model.jnt_dofadr[model.body_jntadr[cube]];
+  const fingers=['indice','medio','anulare','mignolo','pollice'].map(n=>id(OBJ.mjOBJ_BODY,n));
+  palm=id(OBJ.mjOBJ_GEOM,'palmo');handGeom=new Set();partOf=new Array(model.ngeom).fill(0);
+  for(let i=0;i<model.ngeom;i++)for(let b=model.geom_bodyid[i];b;b=model.body_parentid[b]){
+    if(b===hand)handGeom.add(i);const f=fingers.indexOf(b);if(f>=0)partOf[i]=f+1}
+  partOf[palm]=6;
+}
 
 // the trained networks: two tanh layers, then four scores per joint
 class Net{
-  constructor(b64){const w=new Float32Array(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);let p=0;
-    this.layers=[[NOBS,128],[128,128],[128,4*N]].map(([ni,no])=>{const W=w.subarray(p,p+=ni*no),b=w.subarray(p,p+=no);return{ni,no,W,b}})}
+  constructor(b64,nobs,nh){const w=new Float32Array(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);let p=0;
+    this.layers=[[nobs,nh],[nh,nh],[nh,4*N]].map(([ni,no])=>{const W=w.subarray(p,p+=ni*no),b=w.subarray(p,p+=no);return{ni,no,W,b}})}
   act(x){let v=x;this.layers.forEach((l,n)=>{const out=new Float32Array(l.no);
       for(let j=0;j<l.no;j++){let z=l.b[j];for(let i=0;i<l.ni;i++)z+=l.W[j*l.ni+i]*v[i];out[j]=n<2?Math.tanh(z):z}v=out});
     return Array.from({length:N},(_,i)=>{let k=0;for(let j=1;j<4;j++)if(v[4*i+j]>v[4*i+k])k=j;return k})}
 }
-const NOBS=3*N+16;
 
-let target=[],turn=0,action=new Array(N).fill(1),reached=false,tries=0,wins=0,task,brain;
+let ready=false,running=true,speed=1,moveGoal=false,TURNS=60,tenuta=0,target=[],turn=0,action=new Array(N).fill(1),reached=false,tries=0,wins=0,task,brain;
 const touching=()=>{const c=data.contact;for(let i=0;i<data.ncon;i++){const k=c.get(i),a=k.geom1,b=k.geom2;k.delete();
   if(a===cubeGeom&&handGeom.has(b)||b===cubeGeom&&handGeom.has(a)){c.delete?.();return true}}c.delete?.();return false};
 const at=(arr,i)=>[arr[3*i],arr[3*i+1],arr[3*i+2]];
 function observe(){const m=at(data.site_xpos,grip),c=at(data.xpos,cube),t=at(data.site_xpos,goal),q=data.qpos,v=data.qvel;
   return[...qadr.map(a=>q[a]),...vadr.map(a=>v[a]*.1),...qadr.map((a,i)=>target[i]-q[a]),...m,...c,
     ...c.map((x,i)=>x-m[i]),...t.map((x,i)=>x-c[i]),data.cvel[6*cube+3],data.cvel[6*cube+4],data.cvel[6*cube+5],touching()?1:0]}
+function observeBall(){const X=data.xmat,H=9*hand,col=k=>[X[H+k],X[H+3+k],X[H+6+k]],R=v=>[0,1,2].map(r=>X[H+3*r]*v[0]+X[H+3*r+1]*v[1]+X[H+3*r+2]*v[2]);
+  const o=at(data.xpos,hand),off=R([.055,0,-.04]),c=[o[0]+off[0],o[1]+off[1],o[2]+off[2]],p=at(data.xpos,cube),d=[p[0]-c[0],p[1]-c[1],p[2]-c[2]],q=data.qpos,v=data.qvel;
+  const contacts=[0,0,0,0,0,0];const C=data.contact;
+  for(let i=0;i<data.ncon;i++){const k=C.get(i),a=k.geom1,b=k.geom2;k.delete();
+    if(a===cubeGeom&&partOf[b])contacts[partOf[b]-1]=1;else if(b===cubeGeom&&partOf[a])contacts[partOf[a]-1]=1}
+  C.delete?.();
+  const n=col(2),x=col(0);
+  return{obs:[...qadr.map(a=>q[a]),...vadr.map(a=>v[a]*.1),...qadr.map((a,i)=>target[i]-q[a]),...c,...p,...d,
+    ...[0,1,2].map(k=>10*(d[0]*col(k)[0]+d[1]*col(k)[1]+d[2]*col(k)[2])),v[cubeV],v[cubeV+1],v[cubeV+2],-n[0],-n[1],-n[2],...x,...contacts,turn/100],
+    d,p,c,up:-n[2],touch:contacts.some(Boolean)}}
 const rand=(a,b)=>a+Math.random()*(b-a);
 function reset(){mj.mj_resetData(model,data);const q=data.qpos,start=[0,-.3,0,1,.3,0];
-  qadr.forEach((a,i)=>q[a]=Math.max(lo[i],Math.min(hi[i],start[i]||0))+rand(-.05,.05));
+  qadr.forEach((a,i)=>q[a]=Math.max(lo[i],Math.min(hi[i],(start[i]||0)+(task.id==='pick'?rand(-.05,.05):0)))+(task.id==='pick'?0:rand(-.05,.05)));
+  if(task.id==='pick'){const a=rand(-.6,.6),d=rand(.34,.46);q[cubeQ]=d*Math.cos(a);q[cubeQ+1]=d*Math.sin(a);q[cubeQ+2]=.029;model.site_pos[3*goal+2]=-1;
+    target=qadr.map(a=>q[a]);mj.mj_forward(model,data);turn=0;reached=false;tenuta=0;return}
   const a=rand(-.7,.7),d=rand(.32,.48);q[cubeQ]=d*Math.cos(a);q[cubeQ+1]=d*Math.sin(a);q[cubeQ+2]=.026;
   let x,y;do{const b=rand(-.9,.9),p=rand(.3,.48);x=p*Math.cos(b);y=p*Math.sin(b)}while(Math.hypot(x-q[cubeQ],y-q[cubeQ+1])<.12);
   model.site_pos[3*goal]=x;model.site_pos[3*goal+1]=y;
@@ -44,7 +62,7 @@ let sub=0;
 // one physics step; the network decides every 20 steps, exactly as in training
 function tick(){
   const q=data.qpos;
-  if(sub===0){action=brain.act(observe());action.forEach((k,i)=>{if(k===1)target[i]=q[qadr[i]]})}
+  if(sub===0){action=brain.act(task.id==='pick'?observeBall().obs:observe());if(task.hold)action.forEach((k,i)=>{if(k===1)target[i]=q[qadr[i]]})}
   if(sub%4===0){const ctrl=data.ctrl;for(let i=0;i<N;i++){const p=q[qadr[i]],dir=action[i]===2?1:action[i]===3?-1:0;
       let t=target[i]+dir*vel[i]*model.opt.timestep*4;
       t=Math.min(Math.max(t,Math.max(lo[i],p-.4)),Math.min(hi[i],p+.4));
@@ -52,7 +70,9 @@ function tick(){
   mj.mj_step(model,data);
   if(++sub===20){sub=0;mj.mj_forward(model,data);turn++;
     const c=at(data.xpos,cube),t=at(data.site_xpos,goal);
-    if(task.id==='push'?Math.hypot(c[0]-t[0],c[1]-t[1])<.05:touching())reached=true;
+    if(task.id==='pick'){const s=observeBall(),held=Math.hypot(...s.d)<.05&&s.touch&&s.p[2]-.028>.08&&s.up>.8&&s.p[2]-s.c[2]>-.015;
+      tenuta=held?tenuta+1:0;if(tenuta>=10)reached=true}
+    else if(task.id==='push'?Math.hypot(c[0]-t[0],c[1]-t[1])<.05:touching())reached=true;
     show();
     if(turn>=TURNS||Math.hypot(c[0],c[1])>.8){tries++;if(reached)wins++;reset()}}
 }
@@ -74,7 +94,7 @@ function draw(){cam=camera();g.fillStyle='#1b2028';g.fillRect(0,0,960,800);
   if(task.id==='push')polygon(ring(at(data.site_xpos,goal),.048),'#35c76f');
   const items=[],xp=data.geom_xpos,xm=data.geom_xmat;
   for(let i=1;i<model.ngeom;i++){const c=at(xp,i),m=xm.slice(9*i,9*i+9),s=at(model.geom_size,i),type=model.geom_type[i];
-    const col=i===cubeGeom?[55,150,240]:handGeom.has(i)&&type===3?[232,184,150]:[200,204,214];
+    const col=i===cubeGeom?(task.id==='pick'?[235,85,70]:[55,150,240]):handGeom.has(i)&&type===3?[232,184,150]:[200,204,214];
     const axis=k=>[m[k],m[3+k],m[6+k]];
     // shadow on the floor
     g.fillStyle='#00000030';const sh=project([c[0],c[1],0]),rs=F*Math.max(s[0],.012)/sh.z;g.beginPath();g.ellipse(sh.x,sh.y,rs*1.4,rs*.8,0,0,7);g.fill();
@@ -99,13 +119,15 @@ function show(){cells.forEach((c,i)=>c.textContent=STATES[action[i]]);
   $('state').textContent=reached?task.done:task.goal;
   $('stats').textContent=`Attempts: ${tries} · successful: ${wins}${tries?` (${Math.round(100*wins/tries)}%)`:''} · turn ${turn}/${TURNS}`}
 
-const TASKS={touch:{label:'Touch the cube',goal:'Goal: touch the blue cube',done:'Cube touched'},
-  push:{label:'Push to the circle',goal:'Goal: push the cube onto the green circle',done:'Cube on the circle'}};
-function choose(k){task={id:k,...TASKS[k]};brain=new Net(BRAINS[k]);tries=wins=0;sub=0;reset();
+const TASKS={touch:{label:'Touch the cube',goal:'Goal: touch the blue cube',done:'Cube touched',file:'braccio.xml',arm:1.5,nobs:82,nh:128,turns:60,hold:true},
+  push:{label:'Push to the circle',goal:'Goal: push the cube onto the green circle',done:'Cube on the circle',file:'braccio.xml',arm:1.5,nobs:82,nh:128,turns:60,hold:true},
+  pick:{label:'Pick up the ball',goal:'Goal: pick up the ball, turn the hand over and keep it on the palm',done:'Ball held on the palm',file:'ball.xml',arm:.7,nobs:94,nh:256,turns:100,hold:false}};
+async function choose(k){task={id:k,...TASKS[k]};ready=false;await setup(task.file,task.arm);TURNS=task.turns;
+  brain=new Net(BRAINS[k],task.nobs,task.nh);tries=wins=0;sub=0;reset();ready=true;
   for(const b of $('tasks').children)b.setAttribute('aria-pressed',b.dataset.k===k);
   $('place').hidden=k!=='push';if(k!=='push'){moveGoal=false;label()}show()}
 for(const k in BRAINS){const b=document.createElement('button');b.textContent=TASKS[k].label;b.dataset.k=k;b.onclick=()=>choose(k);$('tasks').append(b)}
-let running=true,speed=1,moveGoal=false;
+
 const label=()=>{$('place').textContent=`Tap moves: ${moveGoal?'circle':'cube'}`;$('place').setAttribute('aria-pressed',moveGoal)};
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause':'Resume'};
 $('speed').onclick=()=>{speed=speed===1?3:speed===3?.25:1;$('speed').textContent=`Speed ${speed}×`};
@@ -121,13 +143,13 @@ cv.onpointerup=e=>{if(down&&!down.drag){const b=cv.getBoundingClientRect(),x=(e.
     const dir=add(add(cam.f,cam.r,x/F),cam.u,y/F),k=-cam.eye[2]/dir[2];
     if(k>0){let[px,py]=add(cam.eye,dir,k);const d=Math.hypot(px,py),c=Math.max(.2,Math.min(.5,d))/d;px*=c;py*=c;
       if(moveGoal){model.site_pos[3*goal]=px;model.site_pos[3*goal+1]=py}else{const q=data.qpos,v=data.qvel,a=model.jnt_dofadr[model.body_jntadr[cube]];
-        q[cubeQ]=px;q[cubeQ+1]=py;q[cubeQ+2]=.026;q[cubeQ+3]=1;q[cubeQ+4]=q[cubeQ+5]=q[cubeQ+6]=0;for(let i=0;i<6;i++)v[a+i]=0}
+        q[cubeQ]=px;q[cubeQ+1]=py;q[cubeQ+2]=task.id==='pick'?.029:.026;q[cubeQ+3]=1;q[cubeQ+4]=q[cubeQ+5]=q[cubeQ+6]=0;for(let i=0;i<6;i++)v[a+i]=0}
       mj.mj_forward(model,data);turn=0;reached=false}}down=null};
 cv.onpointercancel=()=>down=null;
 
-choose(Object.keys(BRAINS)[0]);
+await choose(Object.keys(BRAINS)[0]);
 let last=performance.now(),owed=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(running){owed+=dt*speed/model.opt.timestep;for(;owed>=1;owed--)tick()}
-  draw();requestAnimationFrame(loop)}
+  if(running&&ready){owed+=dt*speed/model.opt.timestep;for(;owed>=1;owed--)tick()}
+  if(ready)draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

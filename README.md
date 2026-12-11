@@ -5,14 +5,16 @@ Open `index.html` to choose one.
 
 ## Snake (`snake.html`)
 
-A deep Q-network with 3,843 parameters: 11 inputs, 256 ReLU units, 3 outputs.
+A deep Q-network with 5,379 parameters: 17 inputs, 256 ReLU units, 3 outputs.
 
-- **Inputs** (0 or 1): danger ahead, right and left; current heading (4); food direction (4).
+- **Inputs:** danger ahead, right and left (3); current heading (4); food direction (4);
+  free squares before a wall or body piece in each of the three directions (3);
+  share of the board still reachable after each move (3).
 - **Outputs:** the estimated value of going straight, turning right or turning left.
 - **Rewards:** +10 for food, -10 for dying or going too long without eating.
 - **Training:** Adam, discount 0.9, batches of 64 from a replay memory, with a target network.
 
-It only senses danger next to its head, so a long snake can trap itself.
+It does not see the shape of its body, so a long snake can still trap itself.
 
 ## Cars (`cars.html`)
 
@@ -34,4 +36,5 @@ A deep Q-network with 49,308 parameters: 98 inputs, two layers of 128 ReLU units
 - **Rewards:** feedback for notes gained or lost, +10 for a correct strum, -3 for a wrong one,
   and a small cost per move.
 - **Training:** double DQN with replay memory. It starts with one finger and gets another
-  after mastering five chords.
+  after mastering five chords. A chord only counts if it uses its own number of fingers (1 to 4),
+  each holding down a strummed string.

@@ -10,45 +10,47 @@ Every demo except the robot arm can learn from zero while you watch, or load a s
 ## Layout
 
 ```
-index.html        home page
+index.html          home page
 style.css
-snake/            one folder per demo:
-car/                index.html  page
-moon/               style.css   styles
-2048/               main.js     game, network and interface
-four/               brain.js    saved weights
-fox/
-creature/
-                    ppo.js      training algorithm (moon only)
-arm/                also the MuJoCo model, and training/ in Python
-train/              Python training for the other demos
+common/             Python shared by several demos (DQN, weight export)
+snake/              one folder per demo:
+car/                  index.html  page
+moon/                 main.js     game, network and interface
+fox/                  style.css   styles
+creature/             brain.js    saved network
+2048/                 train/      Python training
+four/
+arm/
 ```
 
 To run it locally, start a web server in this folder (`python3 -m http.server`) and open
 http://localhost:8000.
 
-## Training in Python
+## Training
 
-`train/` has the games and training algorithms of the demos rewritten in Python: PyTorch for DQN and PPO,
-numba for the n-tuple networks, plain Python for NEAT. The robot arm has its own in `arm/training/`.
+Each demo has its own `train/` folder with the game and the training algorithm in Python: PyTorch for DQN
+and PPO, numba for the n-tuple networks, plain Python for NEAT, stable-baselines3 for the robot arm. The
+weights loaded by the pages come from these scripts.
 
 ```
-pip install -r train/requirements.txt
-python train/snake.py                          # train and evaluate
-python train/snake.py --eval snake/brain.js    # evaluate the saved weights
-python train/snake.py --out snake/brain.js     # train and replace them
+pip install -r requirements.txt
+python snake/train/train.py                          # train and evaluate
+python snake/train/train.py --eval snake/brain.js    # evaluate the published weights
+python snake/train/train.py --out snake/brain.js     # train and replace them
 ```
 
-Results of training from zero on two CPU cores:
+Results on two CPU cores:
 
-| Script | Method | Result | Test |
+| Demo | Method | Result | Test |
 |---|---|---|---|
-| `snake.py` | DQN | 65 food on average, 100 at most | 200 games |
-| `car.py` | double DQN | 99% arrive | 500 trips |
-| `moon.py` | PPO | 99% land | 1,000 flights |
-| `fox.py` | NEAT | reaches the 20,000 frame limit | 20 courses |
-| `game2048.py` | n-tuple, TD(0) | 94% reach 2048 | 1,000 games |
-| `four.py --games 800000` | n-tuple, self-play | wins 54 of 60 at depth 7 against a plain depth 8 search | 60 games |
+| `snake/` | DQN | 65 food on average, 100 at most | 200 games |
+| `car/` | double DQN | 99% arrive | 500 trips |
+| `moon/` | PPO | 99% land | 1,000 flights |
+| `arm/` touch | PPO | 100% touch the cube | 200 episodes |
+| `arm/` push | PPO | 90% reach the circle | 200 episodes |
+| `fox/` | NEAT | reaches the 20,000 frame limit | 20 courses |
+| `2048/` | n-tuple, TD(0) | 93% reach 2048 | 1,000 games |
+| `four/` | n-tuple, self-play | wins 57 of 60 at depth 7 against a plain depth 8 search | 60 games |
 
 ## Deep Q-networks
 
@@ -98,12 +100,15 @@ An arm with a five-finger hand, 22 joints, simulated with MuJoCo (loaded from js
 ten times a second.
 
 - **Rewards:** bringing the hand to the cube and touching it; for pushing, also bringing the cube to the circle.
-- **Training:** done beforehand in Python (`arm/training/`); the page only runs the saved networks.
+- **Training:** stable-baselines3 PPO; the page only runs the saved networks.
 
-To retrain, from `arm/training/`: `pip install mujoco gymnasium stable-baselines3`, then
-`python allena.py --compito tocca --passi 600000`,
-`python allena.py --compito sposta --passi 2000000 --da rete_tocca.zip` and
-`python build.py touch=rete_tocca.zip push=rete_sposta.zip`.
+To retrain, from `arm/train/`:
+
+```
+python train.py --task touch --steps 600000
+python train.py --task push --steps 2000000 --resume touch.zip
+python export.py touch=touch.zip push=push.zip
+```
 
 ## NEAT (NeuroEvolution of Augmenting Topologies)
 

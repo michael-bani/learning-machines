@@ -1,0 +1,8 @@
+numpy
+torch
+numba
+
+# robot arm
+mujoco
+gymnasium
+stable-baselines3

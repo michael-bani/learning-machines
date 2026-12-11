@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fox run</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>Fox run</h1>
+<canvas id="run" width="720" height="240" aria-label="A fox runs and jumps over obstacles."></canvas>
+<p id="stats"></p>
+<div class="row"><button id="pause">Pause evolution</button><button id="fast">Speed 1×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button></div>
+<h2>The champion's network</h2>
+<canvas id="net" width="720" height="220" aria-label="Neurons and connections of the best network."></canvas>
+<p id="shape"></p>
+<section id="progress" hidden>
+<h2>Best score per generation</h2>
+<canvas id="chart" width="720" height="140" aria-label="Best score of each generation."></canvas>
+</section>
+</main>
+<script src="neat.js"></script>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

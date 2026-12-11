@@ -17,6 +17,7 @@ car/                index.html  page
 moon/               style.css   styles
 2048/               main.js     game, network and interface
 four/               brain.js    saved weights
+fox/
                     ppo.js      training algorithm (moon only)
 ```
 
@@ -63,6 +64,17 @@ with 1 output. The algorithm is in `moon/ppo.js`. Tap to move the pad.
 - **Rewards:** getting closer, slower and more upright; landing, crashing, engine use. Adjustable.
 - **Training:** 2,048 decisions per round, advantages by GAE (discount 0.99, lambda 0.95),
   then 6 passes in batches of 64 with the probability ratio clipped at 0.2.
+
+## NEAT (NeuroEvolution of Augmenting Topologies)
+
+### Fox run (`fox/`)
+
+150 foxes run the same course. The best ones breed, and mutation changes weights, adds connections and
+adds neurons. The algorithm is in `fox/neat.js`.
+
+- **Inputs:** distance to the next obstacle, its top, bottom and width, speed, the fox's height.
+- **Outputs:** jump, duck.
+- **Fitness:** how long the fox survives. No gradients are used.
 
 ## N-tuple networks
 

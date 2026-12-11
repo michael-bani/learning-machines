@@ -3,7 +3,10 @@ import argparse
 import json
 import random
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
 
 from env import LIMIT, Course, Fox
 from neat import Genome, Population
@@ -17,7 +20,7 @@ def run(genomes, seed):
     while alive and course.t < LIMIT:
         course.step()
         for g, fox in alive:
-            jump, slide = g.activate(fox.sense(course))
+            jump, slide = g.activate(fox.sense(course), 2)
             fox.step(course, jump > 0, slide > 0 and jump <= 0)
         alive = [(g, fox) for g, fox in alive if not fox.dead]
     return foxes
@@ -40,7 +43,7 @@ def save(path, genome):
 
 
 def train(generations):
-    population = Population()
+    population = Population(n_inputs=6, n_outputs=2)
     champion, record = None, 0
     for n in range(1, generations + 1):
         foxes = run(population.genomes, random.randrange(10**9))

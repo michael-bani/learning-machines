@@ -2,7 +2,6 @@
 import math
 import random
 
-NI, NO = 6, 2
 SIZE, SURVIVE, MUTATE_WEIGHTS = 150, 0.3, 0.8
 ADD_CONNECTION, ADD_NODE, STAGNATION, SPECIES = 0.08, 0.04, 15, 8
 
@@ -17,15 +16,16 @@ class Genome:
     def copy(self):
         return Genome([c[:] for c in self.conns], self.order[:])
 
-    def activate(self, inputs):
+    def activate(self, inputs, n_outputs):
         if self.plan is None:
             self.plan = [(n, [(c[0], c[2]) for c in self.conns if c[3] and c[1] == n])
                          for n in self.order]
         v = dict(enumerate(inputs))
-        v[NI] = 1  # bias
+        n_inputs = len(inputs)
+        v[n_inputs] = 1  # bias
         for node, incoming in self.plan:
             v[node] = math.tanh(sum(v.get(i, 0) * w for i, w in incoming))
-        return v[NI + 1], v[NI + 2]
+        return [v[n_inputs + 1 + i] for i in range(n_outputs)]
 
 
 def random_weight():
@@ -33,16 +33,16 @@ def random_weight():
 
 
 class Population:
-    first_hidden = NI + 1 + NO
-
-    def __init__(self):
+    def __init__(self, n_inputs, n_outputs):
+        self.n_inputs = n_inputs
+        self.first_hidden = n_inputs + 1 + n_outputs
         self.next_node = self.first_hidden
         self.innovations, self.splits = {}, {}
         self.species, self.threshold = [], 1.5
-        outputs = list(range(NI + 1, self.first_hidden))
+        outputs = list(range(n_inputs + 1, self.first_hidden))
         self.genomes = [
             Genome([[i, o, random_weight(), True, self.innovation(i, o)]
-                    for i in range(NI + 1) for o in outputs], outputs[:])
+                    for i in range(n_inputs + 1) for o in outputs], outputs[:])
             for _ in range(SIZE)
         ]
 
@@ -64,13 +64,13 @@ class Population:
         return g
 
     def add_connection(self, g):
-        sources = list(range(NI + 1)) + g.order
+        sources = list(range(self.n_inputs + 1)) + g.order
         for _ in range(20):
             source, target = random.choice(sources), random.choice(g.order)
             a = g.order.index(source) if source in g.order else -1
             if a >= 0 and a >= g.order.index(target):  # keep it feed-forward
                 continue
-            if NI < source < self.first_hidden:
+            if self.n_inputs < source < self.first_hidden:
                 continue
             if any(c[0] == source and c[1] == target for c in g.conns):
                 continue

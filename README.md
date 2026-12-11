@@ -12,7 +12,7 @@ Every demo except the robot arm can learn from zero while you watch, or load a s
 ```
 index.html          home page
 style.css
-common/             Python shared by several demos (DQN, weight export)
+common/             Python shared by several demos (DQN, NEAT, weight export)
 snake/              one folder per demo:
 car/                  index.html  page
 moon/                 main.js     game, network and interface
@@ -49,6 +49,7 @@ Results on two CPU cores:
 | `arm/` touch | PPO | 100% touch the cube | 200 episodes |
 | `arm/` push | PPO | 90% reach the circle | 200 episodes |
 | `fox/` | NEAT | reaches the 20,000 frame limit | 20 courses |
+| `creature/` | NEAT | score 1094 (distance plus wall damage), generation 472 | replay |
 | `2048/` | n-tuple, TD(0) | 93% reach 2048 | 1,000 games |
 | `four/` | n-tuple, self-play | wins 57 of 60 at depth 7 against a plain depth 8 search | 60 games |
 

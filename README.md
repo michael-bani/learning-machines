@@ -1,6 +1,6 @@
 # Learning machines
 
-Three small neural networks that train in the browser, written in plain JavaScript.
+Four small neural networks that train in the browser, written in plain JavaScript.
 Open `index.html` to choose one.
 
 ## Snake (`snake.html`)
@@ -39,3 +39,13 @@ A deep Q-network with 49,308 parameters: 98 inputs, two layers of 128 ReLU units
 - **Training:** double DQN with replay memory. It starts with one finger and gets another
   after mastering five chords. A chord only counts if it uses its own number of fingers (1 to 4),
   each holding down a strummed string.
+
+## Moon landing (`moon.html`)
+
+A deep Q-network with 5,126 parameters: 8 inputs, two layers of 64 ReLU units, 6 outputs.
+
+- **Inputs:** horizontal offset from the pad (coarse and fine), height, velocity (2, plus a clipped horizontal speed),
+  tilt, whether it is resting on the ground.
+- **Outputs:** nothing, engine, turn left, turn right, engine with either turn.
+- **Rewards:** getting closer, slower and more upright; +10 for a soft landing on the pad, -6 for a crash.
+- **Training:** double DQN with replay memory and a target network.

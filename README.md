@@ -25,7 +25,7 @@ http://localhost:8000.
 
 ## Deep Q-networks
 
-All four use replay memory and a target network, and are trained with Adam.
+All three use replay memory and a target network, and are trained with Adam.
 
 ### Snake (`snake/`)
 
@@ -62,14 +62,19 @@ trap itself.
 - **Levels:** 20 chords. A chord counts only if it uses its own number of fingers (1 to 4), each holding
   down a strummed string. Mastering five unlocks the next finger.
 
+## PPO (proximal policy optimization)
+
 ### Moon landing (`moon/`)
 
-8 inputs, two layers of 64 units, 6 outputs (5,126 weights). Double DQN. Tap to move the pad.
+An actor (8 inputs, two layers of 64 tanh units, 6 action probabilities) and a critic of the same shape
+with 1 output. The algorithm is in `moon/ppo.js`. Tap to move the pad.
 
 - **Inputs:** offset from the pad (2), height, horizontal speed (2), vertical speed, tilt,
   resting on the ground.
 - **Outputs:** nothing, engine, turn left, turn right, engine with either turn.
 - **Rewards:** getting closer, slower and more upright; landing, crashing, engine use. Adjustable.
+- **Training:** 2,048 decisions per round, advantages by GAE (discount 0.99, lambda 0.95),
+  then 6 passes in batches of 64 with the probability ratio clipped at 0.2.
 
 ## N-tuple networks
 

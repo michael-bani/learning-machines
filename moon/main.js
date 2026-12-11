@@ -24,36 +24,6 @@ class Lander{
     if(this.result==='landed')r+=REWARD.land;else if(this.result==='crash')r+=REWARD.crash;else{r+=-.02+(this.thrust?REWARD.engine:0);if(this.t>350){this.over=true;this.result='lost'}}return r}
   step(k){for(let i=0;i<SKIP&&!this.over;i++)this.frame(k);return this.settle()}
 }
-class Net{
-  constructor(w){this.size=NI*NH+NH+NH*NH+NH+NH*NA+NA;this.o=[0,NI*NH,NI*NH+NH,NI*NH+NH+NH*NH,NI*NH+2*NH+NH*NH,NI*NH+2*NH+NH*NH+NH*NA];
-    this.w=new Float32Array(this.size);const o=this.o;if(w)this.w.set(w);else for(const[from,to,n]of[[o[0],o[1],NI],[o[2],o[3],NH],[o[4],o[5],NH*4]])for(let i=from;i<to;i++)this.w[i]=(Math.random()*2-1)*Math.sqrt(3/n);
-    this.a=new Float32Array(NH);this.b=new Float32Array(NH);this.q=new Float32Array(NA);this.g=new Float32Array(this.size);this.m=new Float32Array(this.size);this.v=new Float32Array(this.size);this.t=0}
-  forward(x){const{w,a,b,q,o}=this;
-    for(let j=0;j<NH;j++){let z=w[o[1]+j];for(let i=0;i<NI;i++)z+=x[i]*w[i*NH+j];a[j]=z>0?z:0;b[j]=w[o[3]+j]}
-    for(let i=0;i<NH;i++){const v=a[i];if(v)for(let j=0,p=o[2]+i*NH;j<NH;j++)b[j]+=v*w[p+j]}
-    for(let j=0;j<NH;j++)if(b[j]<0)b[j]=0;
-    for(let k=0;k<NA;k++){let z=w[o[5]+k];for(let j=0,p=o[4]+k*NH;j<NH;j++)z+=w[p+j]*b[j];q[k]=z}return q}
-  best(x){const q=this.forward(x);let k=0;for(let i=1;i<NA;i++)if(q[i]>q[k])k=i;return k}
-  backward(x,k,err){const{w,g,a,b,o}=this,da=new Float32Array(NH),db=new Float32Array(NH);g[o[5]+k]+=err;
-    for(let j=0,p=o[4]+k*NH;j<NH;j++){g[p+j]+=err*b[j];if(b[j]){db[j]=err*w[p+j];g[o[3]+j]+=db[j]}}
-    for(let i=0;i<NH;i++){if(!a[i])continue;let s=0;for(let j=0,p=o[2]+i*NH;j<NH;j++){g[p+j]+=a[i]*db[j];s+=w[p+j]*db[j]}da[i]=s;g[o[1]+i]+=s}
-    for(let i=0;i<NI;i++)for(let j=0;j<NH;j++)g[i*NH+j]+=x[i]*da[j]}
-  adam(lr){const{w,g,m,v}=this;this.t++;const c=lr*Math.sqrt(1-Math.pow(.999,this.t))/(1-Math.pow(.9,this.t));
-    for(let i=0;i<this.size;i++){const d=g[i];m[i]=.9*m[i]+.1*d;v[i]=.999*v[i]+.001*d*d;w[i]-=c*m[i]/(Math.sqrt(v[i])+1e-8);g[i]=0}}
-}
-class Agent{
-  constructor(w){this.net=new Net(w);this.target=new Net(this.net.w);this.mem=[];this.p=0;this.n=0;this.trips=0;this.recent=[];this.env=new Lander()}
-  learn(){const e=this.env,s=e.state(),eps=Math.max(.04,1-this.n/25000);
-    const a=Math.random()<eps?Math.random()*NA|0:this.net.best(s),r=e.step(a);
-    const t={s,a,r,s2:e.result==='crash'||e.result==='landed'?null:e.state()};
-    if(this.mem.length<50000)this.mem.push(t);else this.mem[this.p++%50000]=t;
-    if(++this.n%4===0&&this.mem.length>500)this.train(32);
-    if(e.over){this.trips++;this.recent.push(e.result==='landed'?1:0);if(this.recent.length>100)this.recent.shift();this.env=new Lander()}}
-  train(n){for(let i=0;i<n;i++){const t=this.mem[Math.random()*this.mem.length|0];let y=t.r;
-      if(t.s2){const k=this.net.best(t.s2);y+=.99*this.target.forward(t.s2)[k]}
-      const err=this.net.forward(t.s)[t.a]-y;this.net.backward(t.s,t.a,Math.max(-2,Math.min(2,err))/n)}
-    this.net.adam(Math.max(.0001,.001*Math.pow(.5,this.n/200000)));if(this.net.t%250===0)this.target.w.set(this.net.w)}
-}
 const $=id=>document.getElementById(id),cv=$('sky'),ctx=cv.getContext('2d');
 let agent,ship,running,pause=0,acc=0,prev=0,hold=0,count=0,action=0;
 const STARS=Array.from({length:90},(_,i)=>[(i*197.3)%W,(i*83.7+i*i*7.1)%(GROUND-60),i%7?1:2]);
@@ -69,9 +39,13 @@ function ghosts(c){fails.forEach((t,i)=>{const o=.2+.25*(i+1)/fails.length,[x,y,
   c.globalAlpha=o+.1;c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.arc(0,-4,12,Math.PI,0);c.lineTo(12,8);c.lineTo(-12,8);c.fill();c.restore()});c.globalAlpha=1}
 // while training, every flight on screen is one attempt: same start, with the brain as it is at take-off
 function place(){const pad=ship?ship.pad:340;ship=new Lander();ship.fly();ship.pad=pad;hold=0;
-  if(running){Object.assign(ship,{x:80,y:100,vx:.5,vy:0,a:0});brain=new Net(agent.net.w.slice());attempt++;$('state').textContent=`Attempt ${shown()}`}else brain=agent.net;
+  if(running){Object.assign(ship,{x:80,y:100,vx:.5,vy:0,a:0});brain=snapshot(agent);attempt++;$('state').textContent=`Attempt ${shown()}`}else brain=agent;
   ship.begin()}
-function start(trained){agent=new Agent(trained?new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer):undefined);
+// the actor as it is now, frozen for the flight on screen
+function snapshot(a){const net=new MLP(a.actor.sizes);net.w.set(a.actor.w);
+  return{best(s){const z=net.forward(s);return z.indexOf(Math.max(...z))}}}
+function start(trained){agent=new PPOAgent(()=>new Lander(),NI,NA,NH);
+  if(trained)agent.actor.w.set(new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer));
   running=!trained;$('run').textContent=running?'Pause training':'Resume training';fails=[];attempt=0;ship=null;pause=0;place()}
 function draw(){const c=ctx;c.fillStyle='#0b1020';c.fillRect(0,0,W,H);
   c.fillStyle='#ffffffb0';for(const[x,y,s]of STARS)c.fillRect(x,y,s,s);
@@ -106,9 +80,9 @@ cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width
 $('speed').onclick=()=>{speed={5:15,15:1,1:5}[speed];$('speed').textContent=`Speed ${speed}×`};
 document.querySelectorAll('[data-k]').forEach(i=>{const set=()=>{REWARD[i.dataset.k]=+i.value;$(i.dataset.k+'v').textContent=i.value};i.oninput=set;set()});
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
-$('run').onclick=()=>{running=!running;if(!running)brain=agent.net;else{pause=0;place()};$('run').textContent=running?'Pause training':'Resume training'};
+$('run').onclick=()=>{running=!running;if(!running)brain=agent;else{pause=0;place()};$('run').textContent=running?'Pause training':'Resume training'};
 function frame(now){const dt=Math.min(50,now-prev);prev=now;
-  if(running){const t0=performance.now();while(agent.trips<attempt*10&&performance.now()-t0<10)agent.learn()}
+  if(running){const t0=performance.now();while(agent.trips<attempt*10&&performance.now()-t0<10)agent.tick()}
   acc+=dt*60/1000*(running?speed:1);while(acc>=1){acc--;fly()}
   draw();const r=agent.recent;
   $('stats').textContent=`${agent.trips.toLocaleString()} practice flights`+(r.length?` · ${Math.round(100*r.reduce((a,b)=>a+b)/r.length)}% land`:'');

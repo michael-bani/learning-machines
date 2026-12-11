@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cars that learn to drive your road</title>
+<style>
+:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--c:#2a78d6;--grass:#dfe8d6;--road:#77756e}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--c:#3987e5;--grass:#16210f;--road:#55534d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{font-size:24px;margin:8px 0 0}p{margin:6px 0;color:var(--mute)}a{color:var(--c)}
+canvas{width:100%;display:block;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
+button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}input[type=range]{width:100%}label{display:block;color:var(--mute);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">← Home</a> · <a href="snake.html">Snake</a></p>
+<h1>Cars that learn to drive your road</h1>
+<p>Drag on the map to draw a road, starting where the cars should start. Each car has its own tiny neural network. The best ones pass their weights, with small mutations, to the next generation.</p>
+<canvas id="map" width="480" height="600" aria-label="Top-down road map"></canvas>
+<p id="stats" aria-live="polite"></p>
+<div class="row"><button id="demo">Example road</button><button id="clear">Clear road</button><button id="forget">Reset brains</button></div>
+<label>Speed: <output id="spv">3</output>×<input id="speed" type="range" min="1" max="20" value="3"></label>
+<p>Try this: once the cars finish one road, draw another. They keep their brains, so you can see how well they cope with a road they never trained on.</p>
+</main>
+<script>
+const W=480,H=600,ROAD=54,POP=50,NI=6,NH=8,NO=2,NW=(NI+1)*NH+(NH+1)*NO;
+const $=id=>document.getElementById(id),cv=$('map'),ctx=cv.getContext('2d');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let path=[],mask=null,cars=[],brains=[],gen=1,bestEver=0,finishTime=0,drawing=false,tick=0;
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.2832*Math.random());
+const randomBrain=()=>Float32Array.from({length:NW},()=>gauss()*.8);
+
+// network: 5 distance sensors + speed -> 8 tanh -> steering and throttle
+function think(w,x){let k=0;const h=[],o=[];
+  for(let j=0;j<NH;j++){let s=w[k++];for(let i=0;i<NI;i++)s+=w[k++]*x[i];h.push(Math.tanh(s))}
+  for(let j=0;j<NO;j++){let s=w[k++];for(let i=0;i<NH;i++)s+=w[k++]*h[i];o.push(Math.tanh(s))}
+  return o}
+
+// even spacing makes progress easy to measure
+function resample(pts,step=8){const out=[pts[0]];let[px,py]=pts[0];
+  for(const[x,y]of pts){let d=Math.hypot(x-px,y-py);while(d>=step){px+=(x-px)*step/d;py+=(y-py)*step/d;out.push([px,py]);d=Math.hypot(x-px,y-py)}}
+  return out}
+function trace(c){c.lineWidth=ROAD;c.lineCap=c.lineJoin='round';c.beginPath();path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()}
+function buildMask(){const m=document.createElement('canvas');m.width=W;m.height=H;const c=m.getContext('2d',{willReadFrequently:true});c.strokeStyle='#000';trace(c);
+  const d=c.getImageData(0,0,W,H).data;mask=new Uint8Array(W*H);for(let i=0;i<W*H;i++)mask[i]=d[i*4+3]>127}
+const onRoad=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&mask[(y|0)*W+(x|0)]===1;
+
+function spawn(){const[a,b]=[path[0],path[Math.min(3,path.length-1)]],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);tick=0;
+  cars=brains.map(w=>({w,x:a[0],y:a[1],a:ang,v:1,i:0,since:0,dead:false,done:0,fit:0,s:[1,1,1,1,1]}))}
+function ready(){if(path.length<12){path=[];mask=null;cars=[];return}buildMask();gen=1;bestEver=0;finishTime=0;spawn()}
+function reset(){brains=Array.from({length:POP},randomBrain);gen=1;bestEver=0;finishTime=0;if(mask)spawn()}
+
+function move(c){
+  c.s=[-1.4,-.7,0,.7,1.4].map(off=>{const dx=Math.cos(c.a+off)*4,dy=Math.sin(c.a+off)*4;let x=c.x,y=c.y,n=0;while(n<40&&onRoad(x+=dx,y+=dy))n++;return n/40});
+  const[steer,gas]=think(c.w,[...c.s,c.v/5]);
+  c.v=Math.max(.5,Math.min(5,c.v+gas*.2));c.a+=steer*.11;c.x+=Math.cos(c.a)*c.v;c.y+=Math.sin(c.a)*c.v;c.since++;
+  // only look a little ahead, so a road that crosses itself is not a shortcut
+  let near=c.i,nd=Infinity;for(let k=c.i;k<Math.min(path.length,c.i+6);k++){const d=Math.hypot(path[k][0]-c.x,path[k][1]-c.y);if(d<nd){nd=d;near=k}}
+  if(near>c.i){c.i=near;c.since=0}
+  c.fit=c.i;
+  if(c.i>=path.length-2){c.done=tick;c.dead=true;c.fit=path.length+1000/Math.sqrt(tick)}
+  else if(!onRoad(c.x,c.y)||c.since>80)c.dead=true}
+
+function evolve(){const rank=[...cars].sort((a,b)=>b.fit-a.fit);
+  bestEver=Math.max(bestEver,Math.min(1,rank[0].i/(path.length-2)));
+  const done=cars.filter(c=>c.done).map(c=>c.done);if(done.length){const t=Math.min(...done);finishTime=finishTime?Math.min(finishTime,t):t}
+  const pick=()=>{let b=POP;for(let i=0;i<4;i++)b=Math.min(b,Math.random()*POP|0);return rank[b].w};
+  brains=rank.slice(0,4).map(c=>c.w);
+  while(brains.length<POP-4){const a=pick(),b=pick();brains.push(a.map((v,i)=>(Math.random()<.5?v:b[i])+(Math.random()<.15?gauss()*.35:0)))}
+  while(brains.length<POP)brains.push(randomBrain());
+  gen++;spawn()}
+
+function step(){tick++;let alive=0;for(const c of cars)if(!c.dead){move(c);if(!c.dead)alive++}
+  if(!alive||tick>3000)evolve()}
+
+function draw(){ctx.fillStyle=css('--grass');ctx.fillRect(0,0,W,H);
+  if(!path.length){ctx.fillStyle=css('--mute');ctx.font='18px system-ui';ctx.textAlign='center';ctx.fillText('Draw a road here',W/2,H/2);return}
+  ctx.strokeStyle=css('--road');trace(ctx);
+  ctx.lineWidth=2;ctx.strokeStyle='#ffffff90';ctx.setLineDash([10,12]);ctx.beginPath();path.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
+  const e=path[path.length-1];ctx.fillStyle='#fff';for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2===0)ctx.fillRect(e[0]-10+i*5,e[1]-10+j*5,5,5);
+  if(drawing||!cars.length)return;
+  const live=cars.filter(c=>!c.dead),lead=live.sort((a,b)=>b.i-a.i)[0];
+  if(lead){ctx.strokeStyle='#eda100';ctx.lineWidth=1;[-1.4,-.7,0,.7,1.4].forEach((o,k)=>{ctx.beginPath();ctx.moveTo(lead.x,lead.y);ctx.lineTo(lead.x+Math.cos(lead.a+o)*lead.s[k]*160,lead.y+Math.sin(lead.a+o)*lead.s[k]*160);ctx.stroke()})}
+  for(const c of live){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);ctx.globalAlpha=c===lead?1:.45;ctx.fillStyle=c===lead?'#eda100':css('--c');ctx.fillRect(-9,-5,18,10);ctx.fillStyle='#fff';ctx.fillRect(4,-4,3,8);ctx.restore()}
+  $('stats').textContent=`Generation ${gen} · ${live.length} cars driving · furthest ${Math.round(bestEver*100)}%`+(finishTime?` · fastest finish ${(finishTime/60).toFixed(1)} s`:'')}
+
+const point=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+let raw=[];
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drawing=true;raw=[point(e)];path=[...raw];cars=[];mask=null;$('stats').textContent='Drawing… lift to start.'};
+cv.onpointermove=e=>{if(drawing){raw.push(point(e));path=resample(raw)}};
+cv.onpointerup=cv.onpointercancel=()=>{if(!drawing)return;drawing=false;ready();if(!mask)$('stats').textContent='Too short. Drag to draw a longer road.'};
+function demo(){raw=[[80,540],[80,150],[100,90],[170,70],[240,100],[260,200],[250,380],[290,440],[360,430],[400,360],[400,60]];
+  // fill in the long straight pieces
+  const dense=[];for(let i=1;i<raw.length;i++)for(let t=0;t<1;t+=.05)dense.push([raw[i-1][0]+(raw[i][0]-raw[i-1][0])*t,raw[i-1][1]+(raw[i][1]-raw[i-1][1])*t]);
+  dense.push(raw[raw.length-1]);path=resample(dense);ready()}
+$('demo').onclick=demo;$('clear').onclick=()=>{path=[];mask=null;cars=[];$('stats').textContent=''};$('forget').onclick=reset;
+$('speed').oninput=()=>$('spv').textContent=$('speed').value;
+function frame(){if(mask&&!drawing)for(let i=0;i<+$('speed').value;i++)step();draw();requestAnimationFrame(frame)}
+reset();demo();frame();
+</script>
+</body>
+</html>

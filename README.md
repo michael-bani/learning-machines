@@ -73,7 +73,11 @@ An arm with a five-finger hand, 22 joints, simulated with MuJoCo (loaded from js
 ten times a second.
 
 - **Rewards:** bringing the hand to the cube and touching it; for pushing, also bringing the cube to the circle.
+- **Tasks:** touch the cube, push it onto a circle, and pick up a ball, turn the hand over and keep the ball on the palm
+  (94 inputs, two layers of 256 units; model in `arm/ball.xml`).
 - **Training:** done beforehand in Python (`arm/training/`); the page only runs the saved networks.
+  Picking up was too hard for PPO alone: a scripted controller first showed the network how to grasp
+  (imitation with DAgger), then PPO improved it. The controller is `istruttore.py`.
 
 To retrain, from `arm/training/`: `pip install mujoco gymnasium stable-baselines3`, then
 `python allena.py --compito tocca --passi 600000`,

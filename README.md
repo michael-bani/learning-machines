@@ -74,7 +74,7 @@ adds neurons. The algorithm is in `fox/neat.js`.
 
 - **Inputs:** distance to the next obstacle, its top, bottom and width, speed, the fox's height.
 - **Outputs:** jump, duck.
-- **Fitness:** how long the fox survives. No gradients are used.
+- **Fitness:** how long the fox survives, minus 0.2 for every frame it spends crouching. No gradients are used.
 
 ## N-tuple networks
 

@@ -1,5 +1,7 @@
 // ---- the game ----
 const W=720,H=240,GROUND=200,FX=70,NI=6,NO=2;
+// fitness lost for every frame spent crouching, so that foxes only do it when it pays
+const CROUCH_COST=.2;
 // bottom and top are heights above the ground
 const KINDS={log:{w:34,bottom:0,top:22},rock:{w:26,bottom:0,top:46},wall:{w:46,bottom:28,top:1000}};
 // a seeded random generator, so that all foxes of a generation meet the same course
@@ -17,12 +19,13 @@ class Course{
   ahead(){return this.obstacles.find(o=>o.x+o.w>FX-18)}
 }
 class Fox{
-  constructor(){this.y=0;this.vy=0;this.duck=false;this.dead=false;this.score=0}
+  constructor(){this.y=0;this.vy=0;this.duck=false;this.dead=false;this.score=0;this.crouched=0}
+  get fitness(){return this.score-CROUCH_COST*this.crouched}
   sense(c){const o=c.ahead();
     return[o?(o.x-FX)/(c.speed*60):2,o?Math.min(o.top,60)/60:0,o?o.bottom/60:0,o?o.w/40:0,c.speed/13,this.y/100]}
   step(c,jump,duck){if(this.dead)return;
     if(jump&&this.y===0)this.vy=11.5;
-    this.duck=duck;if(duck&&this.y>0)this.vy-=1.2;
+    this.duck=duck;if(duck&&this.y===0)this.crouched++;if(duck&&this.y>0)this.vy-=1.2;
     this.y+=this.vy;this.vy-=.65;if(this.y<=0){this.y=0;this.vy=0}
     const height=this.duck?22:40;
     for(const o of c.obstacles)if(o.x<FX+16&&o.x+o.w>FX-16&&this.y<o.top&&this.y+height>o.bottom)this.dead=true;
@@ -43,8 +46,8 @@ function tick(){course.step();let alive=0,leader=null;
   if(leader&&leader.g!==champion&&training&&course.t%30===0){champion=leader.g;network()}
   if(alive&&course.t<LIMIT)return;
   const best=Math.max(...foxes.map(p=>p.f.score));record=Math.max(record,best);
-  if(training){for(const p of foxes)p.g.fitness=p.f.score;
-    champion=foxes.reduce((a,b)=>b.f.score>a.f.score?b:a).g;history.push(best);pop.evolve();network();chart()}
+  if(training){for(const p of foxes)p.g.fitness=p.f.fitness;
+    champion=foxes.reduce((a,b)=>b.f.fitness>a.f.fitness?b:a).g;history.push(best);pop.evolve();network();chart()}
   newRound()}
 
 // ---- drawing ----

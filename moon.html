@@ -82,14 +82,25 @@ const PRETRAINED="s/Q/v/38Vb84ssM+gQidPiEZST/lm8W+D9WYPgHAmTzKGUk/hWxLPmPfUj1V24
 const $=id=>document.getElementById(id),cv=$('sky'),ctx=cv.getContext('2d');
 let agent,ship,running,pause=0,acc=0,prev=0,hold=0,count=0,action=0;
 const STARS=Array.from({length:90},(_,i)=>[(i*197.3)%W,(i*83.7+i*i*7.1)%(GROUND-60),i%7?1:2]);
+// the latest failed flights, kept as faint trails
+let fails=[],lastFail=0;
+const mark=e=>(e.trail||(e.trail=[])).push([e.x,e.y-6,e.a]);
+function failed(e){mark(e);fails.push(e.trail);if(fails.length>14)fails.shift()}
+function practise(){const e=agent.env;mark(e);agent.learn();
+  // training is far faster than the eye, so only sample a few of its failures
+  if(e.over&&e.result!=='landed'&&performance.now()-lastFail>200){lastFail=performance.now();failed(e)}}
+function ghosts(c){fails.forEach((t,i)=>{const o=.12+.3*(i+1)/fails.length,[x,y,a]=t[t.length-1];c.globalAlpha=o;c.strokeStyle=c.fillStyle='#cfe3ff';c.lineWidth=2;
+  c.beginPath();t.forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));c.stroke();
+  c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.arc(0,-4,12,Math.PI,0);c.lineTo(12,8);c.lineTo(-12,8);c.fill();c.restore()});c.globalAlpha=1}
 function place(){const pad=ship?ship.pad:null;ship=new Lander();ship.fly();if(pad!==null)ship.pad=pad;ship.begin();hold=0}
 function start(trained){agent=new Agent(trained?new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer):undefined);
-  running=!trained;$('run').textContent=running?'Pause training':'Resume training';ship=null;pause=0;place()}
+  running=!trained;$('run').textContent=running?'Pause training':'Resume training';fails=[];ship=null;pause=0;place()}
 function draw(){const c=ctx;c.fillStyle='#0b1020';c.fillRect(0,0,W,H);
   c.fillStyle='#ffffffb0';for(const[x,y,s]of STARS)c.fillRect(x,y,s,s);
   c.fillStyle='#3b6fb6';c.beginPath();c.arc(400,90,34,0,7);c.fill();c.fillStyle='#4f9a68';c.beginPath();c.arc(388,80,12,0,7);c.arc(412,102,9,0,7);c.fill();
   c.fillStyle='#9a9ba3';c.fillRect(0,GROUND+8,W,H-GROUND-8);
   c.fillStyle='#7b7c85';for(const[x,y,r]of[[50,570,16],[170,585,10],[300,566,13],[430,580,20]]){c.beginPath();c.ellipse(x,y,r,r*.45,0,0,7);c.fill()}
+  ghosts(c);
   const p=ship.pad;c.fillStyle='#3987e5';c.fillRect(p-PAD,GROUND+8,PAD*2,7);
   for(const x of[p-PAD,p+PAD]){c.fillStyle='#e6e6ea';c.fillRect(x-1,GROUND-18,2,26);c.fillStyle='#eda100';c.beginPath();c.moveTo(x+1,GROUND-18);c.lineTo(x+13,GROUND-13);c.lineTo(x+1,GROUND-8);c.fill()}
   c.save();c.translate(ship.x,ship.y-6);c.rotate(ship.a);
@@ -102,15 +113,15 @@ function draw(){const c=ctx;c.fillStyle='#0b1020';c.fillRect(0,0,W,H);
 function fly(){if(pause>0){if(--pause===0)place();return}
   if(ship.result==='landed')return;
   if(hold===0){action=agent.net.best(ship.state());count=0;hold=SKIP}
-  ship.frame(action);hold--;
+  mark(ship);ship.frame(action);hold--;
   if(hold===0||ship.over){ship.settle();hold=0}
-  if(ship.over){$('state').textContent={landed:'Landed · tap the next spot',crash:'Crashed',lost:'Out of time'}[ship.result];if(ship.result!=='landed')pause=60}
+  if(ship.over){$('state').textContent={landed:'Landed · tap the next spot',crash:'Crashed',lost:'Out of time'}[ship.result];if(ship.result!=='landed'){pause=60;failed(ship)}else ship.trail=[]}
   else $('state').textContent=`Speed ${Math.hypot(ship.vx,ship.vy).toFixed(1)} · height ${Math.round(GROUND-ship.y)}`}
 cv.onclick=e=>{const r=cv.getBoundingClientRect();if(ship.result==='crash'||ship.result==='lost'){pause=0;place()}ship.setPad((e.clientX-r.left)*W/r.width);hold=0};
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause training':'Resume training'};
 function frame(now){const dt=Math.min(50,now-prev);prev=now;
-  if(running){const t0=performance.now();while(performance.now()-t0<10)agent.learn()}
+  if(running){const t0=performance.now();while(performance.now()-t0<10)practise()}
   acc+=dt*60/1000;while(acc>=1){acc--;fly()}
   draw();const r=agent.recent;
   $('stats').textContent=`${agent.trips.toLocaleString()} practice flights`+(r.length?` · ${Math.round(100*r.reduce((a,b)=>a+b)/r.length)}% land`:'');

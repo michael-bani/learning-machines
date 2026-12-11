@@ -1,6 +1,6 @@
 # Learning machines
 
-Five small networks that train in the browser, written in plain JavaScript.
+Six small networks that train in the browser, written in plain JavaScript.
 Open `index.html` to choose one.
 
 ## Snake (`snake.html`)
@@ -59,3 +59,11 @@ the rotated and mirrored board. The value of a board is the sum of the entries i
 - **Training:** temporal difference learning. The saved brain was trained for about 160,000 games.
 
 The game 2048 is by [Gabriele Cirulli](https://github.com/gabrielecirulli/2048) (MIT). The rules are reimplemented here.
+
+## Four in a row (`four.html`)
+
+An n-tuple network: 118 groups of cells (all lines of four, plus 2x3 and 3x2 blocks), 218,368 weights.
+Each cell is empty, empty and playable, red or yellow. Positions are also read mirrored.
+
+- **Moves:** alpha-beta search, 1 to 7 moves ahead, scored by the network.
+- **Training:** temporal difference learning from games against itself. The saved brain played about 3.5 million.

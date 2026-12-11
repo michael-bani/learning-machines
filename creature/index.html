@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Growing creature</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>Growing creature</h1>
+<canvas id="world" width="1440" height="600" aria-label="A creature made of balls and muscles crosses an obstacle course."></canvas>
+<p id="who" aria-live="polite"></p>
+<label>Ancestors, from the first to the latest<input id="age" type="range" min="0" max="0" value="0"></label>
+<div class="row"><button id="latest">Show the latest</button><button id="fast">Speed 1×</button><button id="fresh">Start from one ball</button><button id="pre">Load trained family</button><button id="pause" hidden>Pause evolution</button></div>
+<p id="stats"></p>
+<p>Red links are muscles, pale links are bone. The body and the muscle control are two networks that evolve together with NEAT.</p>
+</main>
+<script src="../fox/neat.js"></script>
+<script src="sim.js"></script>
+<script src="brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

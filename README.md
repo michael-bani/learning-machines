@@ -18,6 +18,7 @@ moon/               style.css   styles
 2048/               main.js     game, network and interface
 four/               brain.js    saved weights
 fox/
+creature/
                     ppo.js      training algorithm (moon only)
 arm/                also the MuJoCo model, and training/ in Python
 train/              Python training for the other demos
@@ -114,6 +115,17 @@ adds neurons. The algorithm is in `fox/neat.js`.
 - **Inputs:** distance to the next obstacle, its top, bottom and width, speed, the fox's height.
 - **Outputs:** jump, slide. A slide has a fixed length, so a fox cannot stay down.
 - **Fitness:** how long the fox survives, minus 0.2 for every frame it spends sliding. No gradients are used.
+
+### Growing creature (`creature/`)
+
+A single ball that evolves a body and a way to move it, through a course with logs, steps and walls
+that break. Physics is in `creature/sim.js`; NEAT is shared with Fox run.
+
+- **Body network:** asked about every place on a triangular grid: grow a part here? Is this link a muscle?
+- **Muscle network:** the same one drives every muscle, from where the muscle is, a clock, ground contact,
+  height and the next obstacle.
+- **Fitness:** distance covered, plus damage done to walls, minus a little per part.
+- **Limit:** the largest allowed body starts at 3 parts and grows to 18 over the generations.
 
 ## N-tuple networks
 

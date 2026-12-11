@@ -1,11 +1,11 @@
 # Learning machines
 
 Small neural networks that learn to play games in the browser, written in plain JavaScript
-with no libraries and no build step.
+with no build step. Only the robot arm uses a library, the MuJoCo physics engine.
 
 **Live:** https://michael-bani.github.io/learning-machines/
 
-Every demo can learn from zero while you watch, or load a saved network.
+Every demo except the robot arm can learn from zero while you watch, or load a saved network.
 
 ## Layout
 
@@ -19,6 +19,7 @@ moon/               style.css   styles
 four/               brain.js    saved weights
 fox/
                     ppo.js      training algorithm (moon only)
+arm/                also the MuJoCo model, and training/ in Python
 ```
 
 To run it locally, start a web server in this folder (`python3 -m http.server`) and open
@@ -64,6 +65,20 @@ with 1 output. The algorithm is in `moon/ppo.js`. Tap to move the pad.
 - **Rewards:** getting closer, slower and more upright; landing, crashing, engine use. Adjustable.
 - **Training:** 2,048 decisions per round, advantages by GAE (discount 0.99, lambda 0.95),
   then 6 passes in batches of 64 with the probability ratio clipped at 0.2.
+
+### Robot arm (`arm/`)
+
+An arm with a five-finger hand, 22 joints, simulated with MuJoCo (loaded from jsDelivr).
+82 inputs, two layers of 128 tanh units, 88 outputs: relax, hold, contract or extend for each joint,
+ten times a second.
+
+- **Rewards:** bringing the hand to the cube and touching it; for pushing, also bringing the cube to the circle.
+- **Training:** done beforehand in Python (`arm/training/`); the page only runs the saved networks.
+
+To retrain, from `arm/training/`: `pip install mujoco gymnasium stable-baselines3`, then
+`python allena.py --compito tocca --passi 600000`,
+`python allena.py --compito sposta --passi 2000000 --da rete_tocca.zip` and
+`python build.py touch=rete_tocca.zip push=rete_sposta.zip`.
 
 ## NEAT (NeuroEvolution of Augmenting Topologies)
 

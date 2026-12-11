@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot arm</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a href="../">← Home</a>
+<h1>Robot arm</h1>
+<canvas id="view" width="960" height="800" aria-label="3D view of the arm. Tap the floor to move the object, drag to rotate."></canvas>
+<p id="state" aria-live="polite">Loading the physics engine…</p>
+<p id="stats"></p>
+<div class="row" id="tasks"></div>
+<div class="row"><button id="run">Pause</button><button id="speed">Speed 1×</button><button id="again">New position</button><button id="place" aria-pressed="false">Tap moves: cube</button></div>
+<h2>What the network is doing</h2>
+<p>Ten times a second it picks one of four states for every joint, as in Toribash: relax, hold, contract or extend.</p>
+<div id="joints"></div>
+<p>The network was trained beforehand with reinforcement learning (PPO). It runs here in your browser, with the <a href="https://mujoco.org">MuJoCo</a> physics engine.</p>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

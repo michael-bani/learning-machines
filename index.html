@@ -8,7 +8,7 @@
 :root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--c:#2a78d6}
 @media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--c:#3987e5}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:760px;margin:auto;padding:32px 16px}h1{margin:0;font-size:30px}h2{margin:12px 12px 4px;font-size:18px}p{color:var(--mute);margin:6px 0}
+main{max-width:760px;margin:auto;padding:32px 16px}h1{margin:0;font-size:30px}h2{margin:12px;font-size:18px}p{color:var(--mute);margin:6px 0}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:24px 0}
 .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .card:hover,.card:focus-visible{border-color:var(--c)}.card p{margin:0 12px 14px}
@@ -18,17 +18,16 @@ svg{display:block;width:100%;background:#17181a}a{color:var(--c)}
 <body>
 <main>
 <h1>Learning machines</h1>
-<p>Small neural networks written from scratch, learning live in your browser. Pick one.</p>
 <div class="grid">
 <a class="card" href="snake.html">
 <svg viewBox="0 0 280 140" aria-hidden="true"><path d="M40 100H100V50H180" fill="none" stroke="#2fae4a" stroke-width="18"/><rect x="171" y="41" width="18" height="18" fill="#8fe39a"/><circle cx="230" cy="50" r="9" fill="#e66767"/></svg>
-<h2>Snake</h2><p>Learns by reinforcement. See what it senses, change its rewards, then race it.</p></a>
+<h2>Snake</h2></a>
 <a class="card" href="cars.html">
 <svg viewBox="0 0 280 140" aria-hidden="true"><path d="M20 105C100 105 90 35 150 35S200 105 262 90" fill="none" stroke="#55534d" stroke-width="38" stroke-linecap="round"/><path d="M20 105C100 105 90 35 150 35S200 105 262 90" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="8 10"/><rect x="138" y="30" width="20" height="11" fill="#eda100"/></svg>
-<h2>Self-driving cars</h2><p>Draw a road and watch a population evolve to drive it.</p></a>
+<h2>Self-driving car</h2></a>
 <a class="card" href="guitar.html">
 <svg viewBox="0 0 280 140" aria-hidden="true"><path d="M20 30H260M20 46H260M20 62H260M20 78H260M20 94H260M20 110H260" stroke="#77756e" stroke-width="2"/><path d="M70 22V118M130 22V118M190 22V118M250 22V118" stroke="#55534d" stroke-width="3"/><g fill="#3987e5"><circle cx="100" cy="94" r="10"/><circle cx="160" cy="78" r="10"/><circle cx="160" cy="62" r="10"/></g></svg>
-<h2>Guitar chords</h2><p>A hand learns chords, unlocking one finger at a time. Ask it to play one.</p></a>
+<h2>Guitar chords</h2></a>
 </div>
 <p><a href="https://github.com/michael-bani">GitHub</a></p>
 </main>

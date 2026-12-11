@@ -29,8 +29,8 @@ a{color:var(--c)}
 </head>
 <body>
 <main>
-<header><p><a href="index.html">← Home</a></p><h1>Snake that learns in your browser</h1>
-<p>A deep Q-network (17 inputs, 256 ReLU, 3 outputs) written from scratch in JavaScript. No libraries, no server. <a href="cars.html">Next: self-driving cars →</a></p></header>
+<header><p><a href="index.html">← Home</a></p><h1>Snake</h1>
+</header>
 
 <section>
 <h2 id="mode">Learning from scratch</h2>
@@ -41,12 +41,11 @@ a{color:var(--c)}
 </section>
 
 <section>
-<h2>What the network sees</h2>
+<h2>Inputs</h2>
 <div id="in"></div>
-<h2 style="margin-top:14px">What it thinks each move is worth</h2>
+<h2 style="margin-top:14px">Move values</h2>
 <div id="qs"></div>
-<p id="why"></p>
-<h2 style="margin-top:14px">Change the rewards</h2>
+<h2 style="margin-top:14px">Rewards</h2>
 <label>Eating food: <output id="rfv"></output><input id="rf" type="range" min="0" max="20" value="10"></label>
 <label>Dying: <output id="rdv"></output><input id="rd" type="range" min="-20" max="0" value="-10"></label>
 <label>Every other step: <output id="rsv"></output><input id="rs" type="range" min="-1" max="1" step="0.1" value="0"></label>
@@ -54,14 +53,12 @@ a{color:var(--c)}
 
 <section class="wide">
 <h2>Score per game</h2>
-<p>Dots are single games; the line is the average of the last 20. Tap or hover for values.</p>
 <canvas id="chart" height="180" aria-label="Score per game"></canvas>
 <p id="tip">&nbsp;</p>
 </section>
 
 <section class="wide" id="race">
-<h2>Race the trained snake</h2>
-<p>Same food seed for both. Use arrow keys, swipe on your board, or the buttons.</p>
+<h2>Race</h2>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
 <div><p id="you">You: 0</p><canvas id="mine" width="384" height="384"></canvas></div>
 <div><p id="ai">AI: 0</p><canvas id="theirs" width="384" height="384"></canvas></div></div>
@@ -69,7 +66,6 @@ a{color:var(--c)}
 <div class="row"><button id="go">Start race</button><span id="result"></span></div>
 </section>
 
-<footer><p><b>Known limit:</b> the network sees straight lines and how much room each move leaves, but not the shape of its body, so it can still trap itself.</p></footer>
 </main>
 <script>
 //CORE
@@ -162,8 +158,7 @@ function panel(){if(!last)return;[...$('in').children].forEach((e,i)=>{if(i<11)e
   const q=agent.lastQ,max=Math.max(1,...q.map(Math.abs));
   [...$('qs').children].forEach((row,k)=>{const v=q[k],w=Math.abs(v)/max*50,bar=row.querySelector('i');
     bar.style.width=w+'%';bar.style.left=(v<0?50-w:50)+'%';bar.style.background=css(v<0?'--neg':'--c');
-    row.querySelector('output').textContent=v.toFixed(1);row.classList.toggle('pick',k===last.a)});
-  $('why').textContent=agent.random?'This move was random (exploring).':'It took the highest value.'}
+    row.querySelector('output').textContent=v.toFixed(1);row.classList.toggle('pick',k===last.a)});}
 function chart(hover){const cv=$('chart'),W=cv.clientWidth,H=180,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
   const c=cv.getContext('2d');c.scale(r,r);const n=history.length,top=Math.max(10,Math.ceil(record/10)*10),L=28,B=18;
   const X=i=>L+(W-L-6)*i/Math.max(1,n-1),Y=v=>(H-B)-(H-B-8)*v/top;

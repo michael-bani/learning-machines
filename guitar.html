@@ -13,19 +13,17 @@ canvas{width:100%;display:block}button{font:inherit;padding:8px 12px;border:1px 
 button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}.row b{width:80px;font-weight:500;color:var(--mute);font-size:13px}
 .row button.chord{min-width:56px;padding:6px 8px}.done{color:var(--ok)!important}
-input[type=range]{width:100%}label{display:block;color:var(--mute);margin-top:8px}#say{min-height:3em;color:var(--ink)}#goal{color:var(--ink)}#think{min-height:132px;font-size:13px}#think p{margin:2px 0}
+input[type=range]{width:100%}label{display:block;color:var(--mute);margin-top:8px}#say{min-height:3em;color:var(--ink)}#goal{color:var(--ink)}#think{min-height:66px;font-size:13px}#think p{margin:2px 0}
 </style>
 </head>
 <body>
 <main>
 <p><a href="index.html">← Home</a></p>
-<h1>A hand that learns guitar chords</h1>
-<p>A network moves up to four fingers and decides when to strum. It starts with one finger and two-note chords, and gets another finger each time it masters a level.</p>
+<h1>Guitar chords</h1>
 <canvas id="neck" height="190" aria-label="Guitar fretboard with the network's fingers"></canvas>
 <p id="goal"></p>
 <p id="say" aria-live="polite"></p>
 <div id="think"></div>
-<p>Letters on the left are the notes each string sounds now. The shaded area is as far as the hand can reach.</p>
 <p id="level"></p>
 <div class="row"><button id="run">Pause learning</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="snd" aria-pressed="false">Sound off</button></div>
 <label>Learning speed: <output id="spv"></output><input id="speed" type="range" min="0" max="3" value="3"></label>
@@ -34,8 +32,6 @@ input[type=range]{width:100%}label{display:block;color:var(--mute);margin-top:8p
 <h2>Correct strums, last 100 tries</h2>
 <canvas id="chart" height="130" aria-label="Success rate over time"></canvas>
 <p id="stats"></p>
-<h2>How it works</h2>
-<p>98 inputs (fingers, chord notes, finger-to-note distances, strings), two hidden layers of 128, 156 possible actions. It learns with a deep Q-network written from scratch. Any playable voicing counts if every chord note sounds, nothing else does, and the root is lowest. A one-finger chord must use exactly one finger, a four-finger chord all four, and each must hold down a strummed string. Fingers stay within five frets.</p>
 </main>
 <script>
 const OPEN=[40,45,50,55,59,64],NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -142,19 +138,19 @@ const STR=['low E','A','D','G','B','high E'];
 function words(a,e){if(a>=141){const[x,y]=RANGES[a-141];return`Strum from ${STR[x]} to ${STR[y]}`}
   if(a>=129)return`Slide the hand to fret ${a-128}`;if(a>=124)return`Barre finger 1 across fret ${e.pos+a-124}`;if(a>=120)return`Lift finger ${a-119}`;
   const f=e.pos+a%5;return`Finger ${(a/30|0)+1} to ${STR[(a%30)/5|0]} string, fret ${f}`}
-function play(name,asked){demo={level:agent.level,name,asked,env:new Guitar(chord(name),agent.level+1),wait:900,result:''};$('say').textContent=(asked?'You asked for ':'Now trying ')+name+'.';$('think').textContent=''}
+function play(name,asked){demo={level:agent.level,name,asked,env:new Guitar(chord(name),agent.level+1),wait:900,result:''};$('say').textContent=name;$('think').textContent=''}
 function nextDemo(){const all=agent.pool(),todo=all.filter(n=>!agent.mastered.has(n)),list=todo.length?todo:all;play(list[turn++%list.length])}
 function move(){const e=demo.env,net=agent.net;net.hidden(e.state());
   const top=e.legal().map(a=>[a,net.q(a)]).sort((x,y)=>y[1]-x[1]).slice(0,3),a=top[0][0],text=words(a,e);
-  $('think').innerHTML='<p>Its top three ideas (higher means it expects more reward):</p>'+top.map(([k,v],i)=>`<p>${i?'':'<b>→ </b>'}${words(k,e)} <b>${v.toFixed(1)}</b></p>`).join('');
-  const before=e.phi;e.step(a);let why=e.phi>before?' That gets it closer.':e.phi<before?' That loses a note.':'';
-  if(a>=141){why=e.ok?` Correct, that is ${demo.name}.`:' Wrong: a note or finger is missing, a note is extra, or the root is not lowest.';ring(e)}
-  else if(e.over)why+=' Out of moves.';
+  $('think').innerHTML=top.map(([k,v],i)=>`<p>${i?'':'<b>→ </b>'}${words(k,e)} <b>${v.toFixed(1)}</b></p>`).join('');
+  e.step(a);let why='';
+  if(a>=141){why=e.ok?' ✓':' ✗';ring(e)}
+  else if(e.over)why=' ✗';
   $('say').textContent=`Move ${e.steps}: ${text}.${why}`;demo.wait=e.over?2800:1100}
 function status(){const e=demo.env,on=new Set(e.midi().map(v=>v%12));
   $('goal').innerHTML=`<b>Goal: ${demo.name}</b>, ${e.n} finger${e.n>1?'s':''}: `+e.c.pcs.map(p=>NOTE[p]+(on.has(p)?' ✓':' ○')).join(' · ');
   const L=LEVELS[agent.level],got=L.filter(n=>agent.mastered.has(n)).length;
-  $('level').textContent=agent.mastered.size===20?'All 20 chords mastered.':agent.level<3?`Level ${agent.level+1}: ${got} of 5 mastered. All five unlock finger ${agent.level+2}.`:`Final level: ${got} of 5 mastered.`}
+  $('level').textContent=agent.mastered.size===20?'All 20 chords mastered.':agent.level<3?`Level ${agent.level+1}: ${got} of 5 mastered`:`Final level: ${got} of 5 mastered`}
 $('chords').onclick=ev=>{const b=ev.target.closest('[data-c]');if(!b)return;play(b.dataset.c,true);$('neck').scrollIntoView({block:'center',behavior:'smooth'})};
 function start(trained){agent=new Agent(H,trained?new Float32Array(Uint8Array.from(atob(PRETRAINED),c=>c.charCodeAt(0)).buffer):undefined);
   if(trained){agent.level=3;LEVELS.flat().forEach(n=>{if(agent.solve(n,4).ok)agent.mastered.add(n);agent.tries[n]=999});agent.begin()}

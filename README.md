@@ -16,14 +16,15 @@ A deep Q-network with 5,379 parameters: 17 inputs, 256 ReLU units, 3 outputs.
 
 It does not see the shape of its body, so a long snake can still trap itself.
 
-## Cars (`cars.html`)
+## Car (`cars.html`)
 
-Each car has its own network with 74 parameters: 6 inputs, 8 tanh units, 2 outputs.
+A deep Q-network with 5,513 parameters: 11 inputs, two layers of 64 ReLU units, 9 outputs.
 
-- **Inputs:** five distances to the edge of the road, and speed.
-- **Outputs:** steering and throttle.
-- **Training:** no backpropagation. In each generation of 50 cars, the best 4 are kept,
-  4 are random, and the rest come from crossover and mutation of good ones.
+- **Inputs:** five distances to the kerb, speed, direction to the route a short and a longer way ahead (4),
+  distance left to the destination.
+- **Outputs:** three steering choices times three pedals (accelerate, coast, brake). The car turns less at high speed.
+- **Rewards:** progress along the route, +10 on arrival, -10 for leaving the road.
+- **Route:** computed by shortest-path search, not learned. The network learns to drive it.
 
 ## Guitar chords (`guitar.html`)
 

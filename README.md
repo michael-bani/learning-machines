@@ -14,10 +14,10 @@ index.html        home page
 style.css
 snake/            one folder per demo:
 car/                index.html  page
-guitar/             style.css   styles
-moon/               main.js     game, network and interface
-2048/               brain.js    saved weights
-four/
+moon/               style.css   styles
+2048/               main.js     game, network and interface
+four/               brain.js    saved weights
+                    ppo.js      training algorithm (moon only)
 ```
 
 To run it locally, start a web server in this folder (`python3 -m http.server`) and open
@@ -25,7 +25,7 @@ http://localhost:8000.
 
 ## Deep Q-networks
 
-All three use replay memory and a target network, and are trained with Adam.
+Both use replay memory and a target network, and are trained with Adam.
 
 ### Snake (`snake/`)
 
@@ -49,18 +49,6 @@ trap itself.
 - **Rewards:** progress along the route, arriving, leaving the road, a cost per move. Adjustable.
   There is also a small penalty for driving close to the kerb.
 - **Route:** found by shortest-path search, not learned. It can be switched off.
-
-### Guitar chords (`guitar/`)
-
-98 inputs, two layers of 128 units, 156 outputs (49,308 weights). Double DQN.
-
-- **Inputs:** fingers (13), chord notes (24), distance from each finger to each note (48),
-  what each string sounds (12), hand position (1).
-- **Outputs:** place a finger (120), lift one (4), barre (5), move the hand (12), strum (15).
-  Moves beyond the hand's limits are masked out.
-- **Rewards:** notes gained or lost, +10 for a correct strum, -3 for a wrong one, a small cost per move.
-- **Levels:** 20 chords. A chord counts only if it uses its own number of fingers (1 to 4), each holding
-  down a strummed string. Mastering five unlocks the next finger.
 
 ## PPO (proximal policy optimization)
 

@@ -12,6 +12,7 @@ main{max-width:520px;margin:auto;padding:16px}h1{font-size:24px;margin:8px 0}p{m
 canvas{width:100%;display:block;border:1px solid var(--line);border-radius:12px;touch-action:manipulation;cursor:pointer}
 button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
 button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+h2{font-size:15px;margin:18px 0 4px}label{display:block;color:var(--mute);margin-top:8px}input[type=range]{width:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 </style>
 </head>
@@ -23,6 +24,11 @@ button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(-
 <p id="state" aria-live="polite">Tap the map to set a destination</p>
 <p id="stats"></p>
 <div class="row"><button id="run">Pause training</button><button id="speed">Speed 5×</button><button id="fresh">Start from zero</button><button id="pre">Load trained brain</button><button id="gps" aria-pressed="true">Route guide</button></div>
+<h2>Rewards and penalties</h2>
+<label>Arriving: <output id="arrivev">10</output><input id="r_arrive" data-k="arrive" type="range" min="0" max="20" step="1" value="10"></label>
+<label>Crashing: <output id="crashv">-10</output><input id="r_crash" data-k="crash" type="range" min="-20" max="0" step="1" value="-10"></label>
+<label>Getting closer (×): <output id="progressv">1</output><input id="r_progress" data-k="progress" type="range" min="0" max="2" step="0.1" value="1"></label>
+<label>Every move: <output id="stepv">-0.05</output><input id="r_step" data-k="step" type="range" min="-0.5" max="0.5" step="0.05" value="-0.05"></label>
 </main>
 <script>
 const W=480,H=600,HALF=22,C=8,GW=W/C,GH=H/C,NI=11,NH=64,NA=9,RAYS=[-1.5,-.6,0,.6,1.5];
@@ -51,6 +57,8 @@ function route(goal){const dist=new Float32Array(GW*GH).fill(1e9),heap=[[0,goal]
   return dist}
 function cellAt(x,y){const cx=x/C|0,cy=y/C|0;if(open[cy*GW+cx])return cy*GW+cx;let best=CELLS[0],bd=1e9;for(const i of CELLS){const[px,py]=centre(i),d=(px-x)**2+(py-y)**2;if(d<bd){bd=d;best=i}}return best}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// can be changed with the sliders while it trains
+const REWARD={arrive:10,crash:-10,progress:1,step:-.05};
 class Drive{
   constructor(){const s=CELLS[Math.random()*CELLS.length|0];[this.x,this.y]=centre(s);this.v=1;this.gps=true;this.setGoal(CELLS[Math.random()*CELLS.length|0]);
     const p=this.ahead(4);this.a=Math.atan2(p[1]-this.y,p[0]-this.x)+(Math.random()-.5)*2}
@@ -66,9 +74,9 @@ class Drive{
   // 3 steering choices x 3 pedals
   step(k){const steer=(k/3|0)-1,pedal=k%3;this.v=Math.max(.8,Math.min(4,this.v+[.15,0,-.35][pedal]));
     this.a+=steer*Math.min(.14,.3/this.v);this.x+=Math.cos(this.a)*this.v;this.y+=Math.sin(this.a)*this.v;this.t++;
-    if(!clear(this.x,this.y)){this.over=true;this.result='crash';return-10}
-    if(Math.hypot(this.x-this.gx,this.y-this.gy)<18){this.over=true;this.result='arrived';return 10}
-    const d=this.dist[cellAt(this.x,this.y)],r=(this.d-d)/8-.05-(clear(this.x,this.y)<8?.3:0);this.d=d;
+    if(!clear(this.x,this.y)){this.over=true;this.result='crash';return REWARD.crash}
+    if(Math.hypot(this.x-this.gx,this.y-this.gy)<18){this.over=true;this.result='arrived';return REWARD.arrive}
+    const d=this.dist[cellAt(this.x,this.y)],r=(this.d-d)/8*REWARD.progress+REWARD.step-(clear(this.x,this.y)<8?.3:0);this.d=d;
     if(this.t>900){this.over=true;this.result='lost'}return r}
 }
 class Net{
@@ -144,6 +152,7 @@ cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width
   if(running){car.goal=goal;fails=[];place();return}
   if(car.result==='crash'||car.result==='lost')place();car.setGoal(goal)};
 $('speed').onclick=()=>{speed={5:15,15:1,1:5}[speed];$('speed').textContent=`Speed ${speed}×`};
+document.querySelectorAll('[data-k]').forEach(i=>{const set=()=>{REWARD[i.dataset.k]=+i.value;$(i.dataset.k+'v').textContent=i.value};i.oninput=set;set()});
 $('fresh').onclick=()=>start(false);$('pre').onclick=()=>start(true);
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Pause training':'Resume training';waiting=false;pause=0;if(running)place();else brain=agent.net};
 $('gps').onclick=()=>{gps=!gps;car.gps=gps;$('gps').setAttribute('aria-pressed',gps)};

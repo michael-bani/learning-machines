@@ -104,8 +104,27 @@ ten times a second.
 - **Tasks:** touch the cube, push it onto a circle, and pick up a ball, turn the hand over and keep the ball on the palm
   (94 inputs, two layers of 256 units; model in `arm/ball.xml`).
 - **Training:** done beforehand in Python; the page only runs the saved networks. Touching and pushing are plain
-  stable-baselines3 PPO. Picking up was too hard for PPO alone: a scripted controller (`istruttore.py`) first showed
-  the network how to grasp (imitation with DAgger), then PPO improved it. `prendi.py` is that task's environment.
+  stable-baselines3 PPO. `prendi.py` is the environment for picking up the ball.
+
+#### How the pick-up was taught
+
+Picking up is **not pure PPO**. With rewards alone the network learned to touch the ball and never to grasp it,
+so the grasp was taught in four steps:
+
+1. **Stages, from the end backwards.** PPO first learned to hold the ball on a palm already facing up, then to
+   turn the hand over with the ball already in the fingers (about 95% success).
+2. **A hand-written teacher** (`istruttore.py`). It uses the same four actions per joint as the network: reach
+   from above, lower, close the fingers, lift in small steps and turn the wrist 180 degrees. The finger pose that
+   holds the ball was found by a random search with mutation, not by the network. The teacher succeeded in roughly
+   80% of attempts.
+3. **Imitation (DAgger).** The network copied the teacher by supervised learning. After each round the network
+   drove, the teacher labelled what it would have done in the states the network reached, and those labels were
+   added to the data. This reached 73%.
+4. **PPO fine-tuning.** Starting from the imitating network, PPO rewarded the ball being on the palm, lifted and
+   with the palm facing up. After about 1.4 million steps it held the ball in 99% of 200 test episodes.
+
+The imitation and grasp-search scripts are not in this repository, so `train.py` alone does not reproduce the
+pick-up network; `pick.zip` is the final result.
 
 To retrain, from `arm/train/`:
 

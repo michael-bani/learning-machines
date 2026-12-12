@@ -6,6 +6,7 @@ from numba import njit
 
 CELL, RADIUS, STEPS, SUB, MAX_NODES = 22, 7, 1200, 2, 18
 PART_COST = 1  # fitness lost for every body part, so that bigger has to pay off
+CONTACT_COST = 25  # fitness lost per body part touching the ground, on average over the run
 JUMP_BONUS = 3  # fitness for every pixel a part is lifted off the ground near a pit
 DT = 1 / 60 / SUB
 # x, width, height, strength (0 = cannot be broken); a negative height is a pit
@@ -23,8 +24,8 @@ def course_at(stage):
 
 
 def stage_goal(stage):
-    """Fitness that shows the first pit has been crossed with room to spare (the jump bonus is below 120)."""
-    return COURSE[2, 0] + COURSE[2, 1] * PIT_SCALE[stage] + 150
+    """Distance that shows the first pit has been crossed with room to spare."""
+    return COURSE[2, 0] + COURSE[2, 1] * PIT_SCALE[stage] + 30
 
 
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1))
@@ -104,7 +105,7 @@ def simulate(course, pos, grid, ends, muscle, brace, phase, rest, start, source,
     strength = course[:, 3].copy()
     values = np.zeros(9 + len(start) - 1)
     first = pos[:, 0].mean()
-    best, damage, mark, lift = first, 0.0, 0.0, 0.0
+    best, damage, mark, lift, contact = first, 0.0, 0.0, 0.0, 0.0
 
     for t in range(STEPS):
         if t % 4 == 0:
@@ -201,6 +202,7 @@ def simulate(course, pos, grid, ends, muscle, brace, phase, rest, start, source,
                             damage += dealt / hard
                         if hit > 0:
                             vel[i, 0] = -vel[i, 0] * 0.3
+        contact += touch.sum()
         best = max(best, pos[:, 0].mean())
         # near a pit, reward every pixel the lowest part rises above the ground
         for o in range(len(course)):
@@ -215,13 +217,14 @@ def simulate(course, pos, grid, ends, muscle, brace, phase, rest, start, source,
             if now - mark < 8:
                 break
             mark = now
-    return max(0.0, best - first) + damage * 120 + JUMP_BONUS * lift - n * PART_COST
+    reach = max(0.0, best - first)
+    return reach + damage * 120 + JUMP_BONUS * lift - n * PART_COST - CONTACT_COST * contact / (t + 1), reach
 
 
 def fitness(body_net, muscle_net, max_nodes=MAX_NODES, stage=LAST_STAGE):
     nodes, links = grow(body_net, max_nodes)
     if len(nodes) == 1:
-        return 0.0
+        return 0.0, 0.0
     low = min(y * CELL for *_, y in nodes)
     pos = np.array([[x * CELL, y * CELL - low + RADIUS] for *_, x, y in nodes])
     grid = np.array([[x / 3, y / 3] for *_, x, y in nodes])

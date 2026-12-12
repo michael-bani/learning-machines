@@ -55,8 +55,8 @@ def size_at(generation):
 
 
 def score(job):
-    value = fitness(*job)
-    return value if math.isfinite(value) else 0.0
+    value, reach = fitness(*job)
+    return (value, reach) if math.isfinite(value) else (0.0, 0.0)
 
 
 def pack(pair):
@@ -80,8 +80,10 @@ def train(generations, workers):
         for generation in range(1, generations + 1):
             size = size_at(generation)
             jobs = [(g.body, g.brain, size, stage) for g in evolution.genomes]
-            for genome, value in zip(evolution.genomes, pool.map(score, jobs)):
+            reach = 0.0
+            for genome, (value, far) in zip(evolution.genomes, pool.map(score, jobs)):
                 genome.fitness = value
+                reach = max(reach, far)
             best = max(evolution.genomes, key=lambda g: g.fitness)
             # keep the ancestors that were a clear step forward
             if best.fitness > record * 1.08 + 15:
@@ -89,7 +91,7 @@ def train(generations, workers):
                 history.append({"gen": generation, "max": size, "stage": stage,
                                 "score": int(best.fitness + 0.5), "net": pack(best)})
             # crossed the first pit: make the pits wider
-            if stage < LAST_STAGE and best.fitness > stage_goal(stage):
+            if stage < LAST_STAGE and reach > stage_goal(stage):
                 stage, record = stage + 1, 0
                 print(f"generation {generation}  pits widen: stage {stage}", flush=True)
             if generation % 10 == 0:
@@ -110,7 +112,7 @@ def main():
     history = load(args.eval) if args.eval else train(args.generations, args.workers)
     for entry in history:
         pair = unpack(entry["net"])
-        value = score((pair.body, pair.brain, entry["max"], entry.get("stage", LAST_STAGE)))
+        value = score((pair.body, pair.brain, entry["max"], entry.get("stage", LAST_STAGE)))[0]
         print(f"generation {entry['gen']}  saved {entry['score']}  replayed {value:.0f}")
     if args.out:
         data = json.dumps(history, separators=(",", ":"))

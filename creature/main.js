@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),cv=$('world'),ctx=cv.getContext('2d'),W=720,H=300;
-let evo=null,stage=0,record=0,next=0,line=[],shown=null,creature,follow=true,training=false,speed=1,acc=0,prev=0,cam=0;
+let evo=null,stage=0,record=0,reach=0,next=0,line=[],shown=null,creature,follow=true,training=false,speed=1,acc=0,prev=0,cam=0;
 ctx.scale(2,2);
 function show(i){shown=i;const e=line[i];creature=new Creature(unpack(e.net),e.max,e.stage);cam=-100;
   $('age').max=line.length-1;$('age').value=i;
@@ -11,12 +11,13 @@ function start(saved){training=!saved;follow=true;next=0;
   $('pause').hidden=saved;$('pause').textContent='Pause evolution';status()}
 // evolve in the time left over by the animation, one creature at a time
 function evolve(ms){const t0=performance.now();
-  while(performance.now()-t0<ms){const g=evo.genomes[next],max=sizeAt(evo.generation);g.fitness=evaluate(g,max,stage);
+  while(performance.now()-t0<ms){const g=evo.genomes[next],max=sizeAt(evo.generation);const r=evaluate(g,max,stage);g.fitness=r.fitness;reach=Math.max(reach,r.reach);
     if(++next<evo.genomes.length)continue;
     const best=evo.genomes.reduce((a,b)=>b.fitness>a.fitness?b:a);
     if(best.fitness>record*1.08+15){record=best.fitness;line.push({gen:evo.generation,max,stage,score:Math.round(best.fitness),net:pack(best)});$('age').max=line.length-1}
     // crossed the first pit with room to spare: make the pits wider
-    if(stage<LAST_STAGE&&best.fitness>COURSE[2].x+COURSE[2].w*PIT_SCALE[stage]+150){stage++;record=0}
+    if(stage<LAST_STAGE&&reach>COURSE[2].x+COURSE[2].w*PIT_SCALE[stage]+30){stage++;record=0}
+    reach=0
     evo.evolve();next=0}
   status()}
 function status(){$('stats').textContent=evo?`Evolving generation ${evo.generation} · pits ${Math.round(PIT_SCALE[stage]*100)}% · creature ${next+1} of ${evo.genomes.length} · record ${line[line.length-1].score}`:''}

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
 
-from env import MAX_NODES, fitness
+from env import LAST_STAGE, MAX_NODES, fitness, stage_goal
 from neat import Genome, Population
 
 
@@ -74,21 +74,27 @@ def load(path):
 
 def train(generations, workers):
     evolution = Evolution()
-    history = [{"gen": 1, "max": size_at(1), "score": 0, "net": pack(evolution.genomes[0])}]
+    history = [{"gen": 1, "max": size_at(1), "stage": 0, "score": 0, "net": pack(evolution.genomes[0])}]
+    stage, record = 0, 0
     with Pool(workers) as pool:
         for generation in range(1, generations + 1):
             size = size_at(generation)
-            jobs = [(g.body, g.brain, size) for g in evolution.genomes]
+            jobs = [(g.body, g.brain, size, stage) for g in evolution.genomes]
             for genome, value in zip(evolution.genomes, pool.map(score, jobs)):
                 genome.fitness = value
             best = max(evolution.genomes, key=lambda g: g.fitness)
             # keep the ancestors that were a clear step forward
-            if best.fitness > history[-1]["score"] * 1.08 + 15:
-                history.append({"gen": generation, "max": size,
+            if best.fitness > record * 1.08 + 15:
+                record = best.fitness
+                history.append({"gen": generation, "max": size, "stage": stage,
                                 "score": int(best.fitness + 0.5), "net": pack(best)})
+            # crossed the first pit: make the pits wider
+            if stage < LAST_STAGE and best.fitness > stage_goal(stage):
+                stage, record = stage + 1, 0
+                print(f"generation {generation}  pits widen: stage {stage}", flush=True)
             if generation % 10 == 0:
                 print(f"generation {generation}  best {best.fitness:.0f}  "
-                      f"record {history[-1]['score']}", flush=True)
+                      f"stage {stage}  record {history[-1]['score']}", flush=True)
             evolution.evolve()
     return history
 
@@ -104,7 +110,7 @@ def main():
     history = load(args.eval) if args.eval else train(args.generations, args.workers)
     for entry in history:
         pair = unpack(entry["net"])
-        value = score((pair.body, pair.brain, entry["max"]))
+        value = score((pair.body, pair.brain, entry["max"], entry.get("stage", LAST_STAGE)))
         print(f"generation {entry['gen']}  saved {entry['score']}  replayed {value:.0f}")
     if args.out:
         data = json.dumps(history, separators=(",", ":"))

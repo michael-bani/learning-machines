@@ -1,7 +1,9 @@
 // A creature is two NEAT networks: one grows the body, one drives the muscles.
-const GROUND=0,CELL=22,RADIUS=7,STEPS=1200,SUB=2,DT=1/60/SUB,MAXNODES=18;
-// obstacles along the course; a wall breaks when it is hit hard enough, often enough
-const COURSE=[{x:260,w:22,h:16},{x:520,w:40,h:30},{x:800,w:18,h:90,hp:250},{x:1080,w:40,h:46},{x:1360,w:18,h:120,hp:800}];
+const GROUND=0,CELL=22,RADIUS=7,STEPS=1200,SUB=2,DT=1/60/SUB,MAXNODES=18,PART_COST=1,JUMP_BONUS=3;
+// the pits start narrow and widen, stage by stage, as creatures learn to cross them
+const PIT_SCALE=[.3,.4,.5,.6,.7,.8,.9,1],LAST_STAGE=PIT_SCALE.length-1;
+// obstacles along the course; a wall breaks when it is hit hard enough, often enough; a negative height is a pit
+const COURSE=[{x:260,w:22,h:16},{x:520,w:40,h:30},{x:620,w:70,h:-60},{x:800,w:18,h:90,hp:250},{x:1080,w:40,h:46},{x:1190,w:110,h:-60},{x:1360,w:18,h:120,hp:800}];
 // triangular grid around the first ball: the places where a body part may grow
 const SPOTS=[];for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++){const s=-q-r;if(Math.abs(s)<=3)SPOTS.push({q,r,x:(q+r/2),y:r*.866,d:(Math.abs(q)+Math.abs(r)+Math.abs(s))/2})}
 SPOTS.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
@@ -24,11 +26,11 @@ function grow(genome,max=MAXNODES){const ask=(x,y)=>activate(genome.body,[x/3,Ma
   return{nodes,links:links.concat(braces)}}
 
 class Creature{
-  constructor(genome,max){this.genome=genome;const body=grow(genome,max);
+  constructor(genome,max,stage=LAST_STAGE){this.genome=genome;const body=grow(genome,max);
     const low=Math.min(...body.nodes.map(n=>n.y*CELL));
     this.nodes=body.nodes.map(n=>({x:n.x*CELL,y:n.y*CELL-low+RADIUS,vx:0,vy:0,touch:0,bx:n.x/3,by:n.y/3}));
     this.links=body.links.map(l=>{const a=this.nodes[l.a],b=this.nodes[l.b];return{...l,len:Math.hypot(a.x-b.x,a.y-b.y),pull:0,want:0}});
-    this.walls=COURSE.map(o=>({...o,left:o.hp}));this.t=0;this.best=this.middle();this.start=this.best;this.broken=0;this.damage=0}
+    this.walls=COURSE.map(o=>({...o,w:o.h<0?o.w*PIT_SCALE[stage]:o.w,left:o.hp}));this.lift=0;this.pits=this.walls.filter(o=>o.h<0);this.fell=false;this.fellAt=0;this.t=0;this.best=this.middle();this.start=this.best;this.broken=0;this.damage=0}
   middle(){let s=0;for(const n of this.nodes)s+=n.x;return s/this.nodes.length}
   ahead(x){return this.walls.find(o=>o.x+o.w>x&&!(o.hp&&o.left<=0))}
   // one frame of 1/60 s
@@ -45,8 +47,8 @@ class Creature{
       for(const n of N){n.vy-=700*DT;n.vx*=.9995;n.vy*=.9995;
         const v=Math.hypot(n.vx,n.vy);if(v>600){n.vx*=600/v;n.vy*=600/v}
         n.x+=n.vx*DT;n.y+=n.vy*DT;n.touch=0;
-        if(n.y<GROUND+RADIUS){n.y=GROUND+RADIUS;n.touch=1;if(n.vy<0)n.vy=0;n.vx*=.8}
-        for(const o of this.walls){if(o.hp&&o.left<=0)continue;
+        if(n.y<GROUND+RADIUS&&!this.pits.some(o=>n.x>o.x&&n.x<o.x+o.w)){n.y=GROUND+RADIUS;n.touch=1;if(n.vy<0)n.vy=0;n.vx*=.8}
+        for(const o of this.walls){if(o.h<0||o.hp&&o.left<=0)continue;
           const l=o.x-RADIUS,r=o.x+o.w+RADIUS,top=o.h+RADIUS;if(n.x<=l||n.x>=r||n.y>=top)continue;
           // push out by the shortest way: left, right or up
           const left=n.x-l,right=r-n.x,up=top-n.y;
@@ -54,9 +56,12 @@ class Creature{
           else{const side=left<right?-1:1;n.x=side<0?l:r;const hit=-n.vx*side;
             if(o.hp&&hit>35){const dealt=Math.min(o.left,hit-35);o.left-=dealt;this.damage+=dealt/o.hp;if(o.left<=0)this.broken++}
             if(hit>0)n.vx=-n.vx*.3}}}}
-    this.t++;this.best=Math.max(this.best,this.middle())}
+    this.t++;this.best=Math.max(this.best,this.middle());
+    // near a pit, reward every pixel the lowest part rises above the ground
+    const m=this.middle();for(const o of this.pits)if(m>o.x-80&&m<o.x+o.w)this.lift=Math.max(this.lift,Math.min(40,Math.min(...N.map(n=>n.y))-RADIUS));
+    if(!this.fell&&N.reduce((s,n)=>s+n.y,0)/N.length<0){this.fell=true;this.fellAt=this.t}}
   // distance covered, plus a bonus for damaging walls, minus a little for every part
-  get fitness(){return Math.max(0,this.best-this.start)+this.damage*120-this.nodes.length*.5}
+  get fitness(){return Math.max(0,this.best-this.start)+this.damage*120+JUMP_BONUS*this.lift-this.nodes.length*PART_COST}
 }
 
 // ---- evolution: NEAT on the two networks together ----
@@ -72,12 +77,12 @@ class Evolution extends Population{
   distance(a,b){return(this.bodies.distance(a.body,b.body)+this.brains.distance(a.brain,b.brain))/2}
 }
 const sizeAt=generation=>Math.min(MAXNODES,3+Math.floor(generation/3));
-function evaluate(genome,max){const c=new Creature(genome,max);
+function evaluate(genome,max,stage){const c=new Creature(genome,max,stage);
   if(c.nodes.length===1)return 0;let mark=0;
-  for(let i=0;i<STEPS;i++){c.step();
+  for(let i=0;i<STEPS;i++){c.step();if(c.fell)break;
     // give up on creatures that have stopped getting anywhere
     if(i%360===359){const now=c.best+c.damage*100;if(now-mark<8)break;mark=now}}return Number.isFinite(c.fitness)?c.fitness:0}
 // genomes as plain data, to save them
 const pack=g=>[g.body,g.brain].map(n=>({o:n.order,c:n.conns.filter(c=>c.on).map(c=>[c.from,c.to,c.w])}));
 const unpack=d=>{const[body,brain]=d.map(n=>new Genome(n.c.map(([from,to,w])=>({from,to,w,on:true,id:0})),n.o));return new Pair(body,brain)};
-if(typeof module!=='undefined')module.exports={Creature,Evolution,evaluate,sizeAt,pack,unpack,COURSE};
+if(typeof module!=='undefined')module.exports={Creature,Evolution,evaluate,sizeAt,pack,unpack,COURSE,PIT_SCALE,LAST_STAGE};

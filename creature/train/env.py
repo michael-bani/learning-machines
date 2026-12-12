@@ -5,10 +5,28 @@ import numpy as np
 from numba import njit
 
 CELL, RADIUS, STEPS, SUB, MAX_NODES = 22, 7, 1200, 2, 18
+PART_COST = 1  # fitness lost for every body part, so that bigger has to pay off
+JUMP_BONUS = 3  # fitness for every pixel a part is lifted off the ground near a pit
 DT = 1 / 60 / SUB
-# x, width, height, strength (0 = cannot be broken)
-COURSE = np.array([[260, 22, 16, 0], [520, 40, 30, 0], [800, 18, 90, 250],
-                   [1080, 40, 46, 0], [1360, 18, 120, 800]], np.float64)
+# x, width, height, strength (0 = cannot be broken); a negative height is a pit
+COURSE = np.array([[260, 22, 16, 0], [520, 40, 30, 0], [620, 70, -60, 0], [800, 18, 90, 250],
+                   [1080, 40, 46, 0], [1190, 110, -60, 0], [1360, 18, 120, 800]], np.float64)
+# the pits start narrow and widen, stage by stage, as creatures learn to cross them
+PIT_SCALE = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
+LAST_STAGE = len(PIT_SCALE) - 1
+
+
+def course_at(stage):
+    course = COURSE.copy()
+    course[course[:, 2] < 0, 1] *= PIT_SCALE[stage]
+    return course
+
+
+def stage_goal(stage):
+    """Fitness that shows the first pit has been crossed with room to spare (the jump bonus is below 120)."""
+    return COURSE[2, 0] + COURSE[2, 1] * PIT_SCALE[stage] + 150
+
+
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1))
 
 # places of a triangular grid where a part may grow: q, r, x, y
@@ -77,24 +95,24 @@ def activate(values, n_inputs, start, source, weight):
 
 
 @njit
-def simulate(pos, grid, ends, muscle, brace, phase, rest, start, source, weight, output):
+def simulate(course, pos, grid, ends, muscle, brace, phase, rest, start, source, weight, output):
     """Run one creature along the course and return its fitness."""
     n = len(pos)
     vel = np.zeros((n, 2))
     touch = np.zeros(n)
     pull, want = np.zeros(len(ends)), np.zeros(len(ends))
-    strength = COURSE[:, 3].copy()
+    strength = course[:, 3].copy()
     values = np.zeros(9 + len(start) - 1)
     first = pos[:, 0].mean()
-    best, damage, mark = first, 0.0, 0.0
+    best, damage, mark, lift = first, 0.0, 0.0, 0.0
 
     for t in range(STEPS):
         if t % 4 == 0:
             middle = pos[:, 0].mean()
             ahead = -1
-            for o in range(len(COURSE)):
-                broken = COURSE[o, 3] > 0 and strength[o] <= 0
-                if COURSE[o, 0] + COURSE[o, 1] > middle and not broken:
+            for o in range(len(course)):
+                broken = course[o, 3] > 0 and strength[o] <= 0
+                if course[o, 0] + course[o, 1] > middle and not broken:
                     ahead = o
                     break
             for k in range(len(ends)):
@@ -108,8 +126,8 @@ def simulate(pos, grid, ends, muscle, brace, phase, rest, start, source, weight,
                 values[3] = math.cos(clock)
                 values[4] = 1.0 if touch[a] or touch[b] else 0.0
                 values[5] = min(1.0, (pos[a, 1] + pos[b, 1]) / 200)
-                values[6] = min(2.0, (COURSE[ahead, 0] - middle) / 100) if ahead >= 0 else 2.0
-                values[7] = COURSE[ahead, 2] / 60 if ahead >= 0 else 0.0
+                values[6] = min(2.0, (course[ahead, 0] - middle) / 100) if ahead >= 0 else 2.0
+                values[7] = course[ahead, 2] / 60 if ahead >= 0 else 0.0
                 values[8] = 1.0
                 activate(values, 8, start, source, weight)
                 want[k] = values[output]
@@ -146,18 +164,22 @@ def simulate(pos, grid, ends, muscle, brace, phase, rest, start, source, weight,
                 pos[i, 0] += vel[i, 0] * DT
                 pos[i, 1] += vel[i, 1] * DT
                 touch[i] = 0
-                if pos[i, 1] < RADIUS:
+                over_pit = False
+                for o in range(len(course)):
+                    if course[o, 2] < 0 and course[o, 0] < pos[i, 0] < course[o, 0] + course[o, 1]:
+                        over_pit = True
+                if pos[i, 1] < RADIUS and not over_pit:
                     pos[i, 1] = RADIUS
                     touch[i] = 1
                     if vel[i, 1] < 0:
                         vel[i, 1] = 0
                     vel[i, 0] *= 0.8
-                for o in range(len(COURSE)):
-                    hard = COURSE[o, 3]
-                    if hard > 0 and strength[o] <= 0:
+                for o in range(len(course)):
+                    hard = course[o, 3]
+                    if course[o, 2] < 0 or (hard > 0 and strength[o] <= 0):
                         continue
-                    left, right = COURSE[o, 0] - RADIUS, COURSE[o, 0] + COURSE[o, 1] + RADIUS
-                    top = COURSE[o, 2] + RADIUS
+                    left, right = course[o, 0] - RADIUS, course[o, 0] + course[o, 1] + RADIUS
+                    top = course[o, 2] + RADIUS
                     if pos[i, 0] <= left or pos[i, 0] >= right or pos[i, 1] >= top:
                         continue
                     # push out by the shortest way: left, right or up
@@ -180,16 +202,23 @@ def simulate(pos, grid, ends, muscle, brace, phase, rest, start, source, weight,
                         if hit > 0:
                             vel[i, 0] = -vel[i, 0] * 0.3
         best = max(best, pos[:, 0].mean())
+        # near a pit, reward every pixel the lowest part rises above the ground
+        for o in range(len(course)):
+            if course[o, 2] < 0 and course[o, 0] - 80 < pos[:, 0].mean() < course[o, 0] + course[o, 1]:
+                lift = max(lift, min(40.0, pos[:, 1].min() - RADIUS))
+        # fell into a pit
+        if pos[:, 1].mean() < 0:
+            break
         # stop creatures that are no longer getting anywhere
         if t % 360 == 359:
             now = best + damage * 100
             if now - mark < 8:
                 break
             mark = now
-    return max(0.0, best - first) + damage * 120 - n * 0.5
+    return max(0.0, best - first) + damage * 120 + JUMP_BONUS * lift - n * PART_COST
 
 
-def fitness(body_net, muscle_net, max_nodes=MAX_NODES):
+def fitness(body_net, muscle_net, max_nodes=MAX_NODES, stage=LAST_STAGE):
     nodes, links = grow(body_net, max_nodes)
     if len(nodes) == 1:
         return 0.0
@@ -198,6 +227,6 @@ def fitness(body_net, muscle_net, max_nodes=MAX_NODES):
     grid = np.array([[x / 3, y / 3] for *_, x, y in nodes])
     ends = np.array([[a, b] for a, b, *_ in links])
     rest = np.array([math.hypot(*(pos[a] - pos[b])) for a, b, *_ in links])
-    return simulate(pos, grid, ends,
+    return simulate(course_at(stage), pos, grid, ends,
                     np.array([link[2] for link in links]), np.array([link[4] for link in links]),
                     np.array([link[3] for link in links]), rest, *compile_net(muscle_net, 8))

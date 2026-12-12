@@ -124,13 +124,16 @@ adds neurons. The algorithm is in `fox/neat.js`.
 
 ### Growing creature (`creature/`)
 
-A single ball that evolves a body and a way to move it, through a course with logs, steps and walls
-that break. Physics is in `creature/sim.js`; NEAT is shared with Fox run.
+A single ball that evolves a body and a way to move it, through a course with logs, steps, two pits and
+walls that break. Physics is in `creature/sim.js`; NEAT is shared with Fox run.
 
 - **Body network:** asked about every place on a triangular grid: grow a part here? Is this link a muscle?
 - **Muscle network:** the same one drives every muscle, from where the muscle is, a clock, ground contact,
   height and the next obstacle.
-- **Fitness:** distance covered, plus damage done to walls, minus a little per part.
+- **Fitness:** distance covered, plus damage done to walls, plus 3 points for every pixel (up to 40) the
+  lowest part is lifted off the ground near a pit, minus 1 per part.
+- **Pits:** they start at 30% of their width and widen in eight stages, each time the best creature of a
+  generation crosses the first one. Creatures reach about 80% so far, mostly by bouncing, not with legs.
 - **Limit:** the largest allowed body starts at 3 parts and grows to 18 over the generations.
 
 ## N-tuple networks
